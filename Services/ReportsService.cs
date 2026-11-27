@@ -11,14 +11,38 @@ public sealed record ReportResult(
     IReadOnlyList<string> Columns,
     IReadOnlyList<IReadOnlyList<string>> Rows);
 
+public sealed record ReportVehicleOption(int VehicleId, string PlateNo);
+
 public sealed class ReportsService
 {
+    public async Task<IReadOnlyList<ReportVehicleOption>> GetVehicleOptionsAsync(int? branchId = null)
+    {
+        EnsureAccess();
+        var user = Session.CurrentUser!;
+        if (!user.IsHeadOffice && branchId != user.BranchId)
+        {
+            throw new UnauthorizedAccessException("The selected branch is outside your access scope.");
+        }
+
+        await using var db = DbContextFactory.Create();
+        var query = db.Vehicles.AsNoTracking().ForCurrentBranch();
+        if (branchId.HasValue)
+        {
+            query = query.Where(vehicle => vehicle.BranchId == branchId.Value);
+        }
+
+        return await query
+            .OrderBy(vehicle => vehicle.PlateNo)
+            .Select(vehicle => new ReportVehicleOption(vehicle.VehicleId, vehicle.PlateNo))
+            .ToListAsync();
+    }
+
     public async Task<ReportResult> GetReportAsync(
         ReportType reportType,
         int? branchId,
         DateTime? startDate,
         DateTime? endDate,
-        int? maintenanceVehicleId = null,
+        int? vehicleId = null,
         MaintenanceType? maintenanceType = null,
         MaintenanceStatus? maintenanceStatus = null)
     {
@@ -39,8 +63,8 @@ public sealed class ReportsService
             ReportType.VehicleList => await GetVehicleReportAsync(db, branchId),
             ReportType.DriverList => await GetDriverReportAsync(db, branchId),
             ReportType.TripsSummary => await GetTripReportAsync(db, branchId, startDate, endDate),
-            ReportType.FuelUsage => await GetFuelReportAsync(db, branchId, startDate, endDate),
-            ReportType.MaintenanceHistory => await GetMaintenanceReportAsync(db, branchId, startDate, endDate, maintenanceVehicleId, maintenanceType, maintenanceStatus),
+            ReportType.FuelUsage => await GetFuelReportAsync(db, branchId, startDate, endDate, vehicleId),
+            ReportType.MaintenanceHistory => await GetMaintenanceReportAsync(db, branchId, startDate, endDate, vehicleId, maintenanceType, maintenanceStatus),
             ReportType.MaintenanceCostPerVehicle => await GetMaintenanceCostReportAsync(db, branchId, startDate, endDate),
             ReportType.OverdueUpcomingMaintenance => await GetOverdueUpcomingMaintenanceReportAsync(db, branchId),
             ReportType.VehiclesWithoutRecentMaintenance => await GetVehiclesWithoutRecentMaintenanceReportAsync(db, branchId),
@@ -48,7 +72,10 @@ public sealed class ReportsService
             ReportType.CurrentAssignments => await GetAssignmentReportAsync(db, branchId, false, startDate, endDate),
             ReportType.AssignmentHistory => await GetAssignmentReportAsync(db, branchId, true, startDate, endDate),
             ReportType.ExpiringDocuments => await GetExpiringDocumentsReportAsync(db, branchId, endDate),
-            ReportType.FuelConsumptionSummary => await GetFuelConsumptionSummaryReportAsync(db, branchId, startDate, endDate),
+            ReportType.FuelConsumptionSummary => await GetFuelConsumptionSummaryReportAsync(db, branchId, startDate, endDate, vehicleId),
+            ReportType.MonthlyFuelCostPerBranch => await GetMonthlyFuelCostPerBranchReportAsync(db, branchId, startDate, endDate),
+            ReportType.AbnormalFuelReport => await GetAbnormalFuelReportAsync(db, branchId, startDate, endDate, vehicleId),
+            ReportType.FuelCostPerTrip => await GetFuelCostPerTripReportAsync(db, branchId, startDate, endDate, vehicleId),
             _ => throw new ArgumentOutOfRangeException(nameof(reportType))
         };
     }
@@ -110,13 +137,239 @@ public sealed class ReportsService
         return new ReportResult("Expiring documents", ["Document", "Vehicle/Driver", "Branch", "Expiry Date"], rows.Select(item => (IReadOnlyList<string>)[item.Type, item.Name, item.Branch, item.Expiry.ToString("yyyy-MM-dd")]).ToList());
     }
 
-    private static async Task<ReportResult> GetFuelConsumptionSummaryReportAsync(FleetLinkDbContext db, int? branchId, DateTime? startDate, DateTime? endDate)
+    private static async Task<ReportResult> GetFuelConsumptionSummaryReportAsync(
+        FleetLinkDbContext db,
+        int? branchId,
+        DateTime? startDate,
+        DateTime? endDate,
+        int? vehicleId)
     {
-        var query = db.FuelLogs.AsNoTracking().Where(item => !branchId.HasValue || item.Vehicle.BranchId == branchId.Value);
-        query = ApplyDateRange(query, item => item.FuelDate, startDate, endDate);
-        var rows = await query.GroupBy(item => new { item.VehicleId, Plate = item.Vehicle.PlateNo, Branch = item.Vehicle.Branch.BranchName }).Select(group => new { group.Key.Plate, group.Key.Branch, Liters = group.Sum(item => item.Liters), Cost = group.Sum(item => item.TotalCost), Average = group.Where(item => item.KmPerLiter.HasValue).Average(item => (decimal?)item.KmPerLiter) }).OrderBy(item => item.Plate).ToListAsync();
-        return new ReportResult("Fuel consumption summary", ["Vehicle", "Branch", "Total Liters", "Total Cost", "Average Km/L"], rows.Select(item => (IReadOnlyList<string>)[item.Plate, item.Branch, item.Liters.ToString("0.##", CultureInfo.InvariantCulture), item.Cost.ToString("0.##", CultureInfo.InvariantCulture), item.Average?.ToString("0.##", CultureInfo.InvariantCulture) ?? ""]).ToList());
+        EnsureFuelReportAccess();
+        var query = BuildFuelQuery(db, branchId, startDate, endDate, vehicleId);
+        var raw = await query
+            .Select(item => new
+            {
+                item.VehicleId,
+                Plate = item.Vehicle.PlateNo,
+                Branch = item.Vehicle.Branch.BranchName,
+                item.FuelDate,
+                item.FuelLogId,
+                item.Liters,
+                item.TotalCost,
+                item.Odometer,
+                item.KmPerLiter
+            })
+            .ToListAsync();
+
+        var rows = raw
+            .GroupBy(item => new { item.VehicleId, item.Plate, item.Branch })
+            .OrderBy(group => group.Key.Plate)
+            .Select(group =>
+            {
+                var ordered = group.OrderBy(item => item.FuelDate).ThenBy(item => item.FuelLogId).ToList();
+                var totalLiters = ordered.Sum(item => item.Liters);
+                var totalCost = ordered.Sum(item => item.TotalCost);
+                var avgKmPerLiter = ordered.Where(item => item.KmPerLiter.HasValue).Select(item => item.KmPerLiter!.Value).DefaultIfEmpty().Average();
+                var hasAverage = ordered.Any(item => item.KmPerLiter.HasValue);
+                var distance = ordered.Count >= 2 ? ordered[^1].Odometer - ordered[0].Odometer : 0;
+                var costPerKm = ordered.Count >= 2 && distance > 0
+                    ? FormatPeso(totalCost / distance)
+                    : "-";
+                return (IReadOnlyList<string>)
+                [
+                    group.Key.Plate,
+                    group.Key.Branch,
+                    ordered.Count.ToString(CultureInfo.InvariantCulture),
+                    totalLiters.ToString("0.##", CultureInfo.InvariantCulture),
+                    FormatPeso(totalCost),
+                    hasAverage ? avgKmPerLiter.ToString("0.##", CultureInfo.InvariantCulture) : "-",
+                    ordered.Count >= 2 && distance > 0 ? distance.ToString("N0", CultureInfo.InvariantCulture) : "-",
+                    costPerKm
+                ];
+            })
+            .ToList();
+
+        return new ReportResult(
+            "Fuel cost summary per vehicle",
+            ["Vehicle", "Branch", "Entries", "Total Liters", "Total Cost", "Average Km/L", "Distance (km)", "Cost per Km"],
+            rows);
     }
+
+    private static async Task<ReportResult> GetMonthlyFuelCostPerBranchReportAsync(
+        FleetLinkDbContext db,
+        int? branchId,
+        DateTime? startDate,
+        DateTime? endDate)
+    {
+        EnsureFuelReportAccess();
+        if (!Session.IsHeadOffice)
+        {
+            throw new UnauthorizedAccessException("Monthly fuel cost per branch is available only to head office users.");
+        }
+
+        var query = BuildFuelQuery(db, branchId, startDate, endDate, vehicleId: null);
+        var rows = await query
+            .GroupBy(log => new { log.FuelDate.Year, log.FuelDate.Month, Branch = log.Vehicle.Branch.BranchName })
+            .Select(group => new
+            {
+                group.Key.Year,
+                group.Key.Month,
+                group.Key.Branch,
+                Entries = group.Count(),
+                TotalLiters = group.Sum(log => log.Liters),
+                TotalCost = group.Sum(log => log.TotalCost)
+            })
+            .OrderByDescending(item => item.Year)
+            .ThenByDescending(item => item.Month)
+            .ThenBy(item => item.Branch)
+            .ToListAsync();
+
+        return new ReportResult(
+            "Monthly fuel cost per branch",
+            ["Month", "Branch", "Entries", "Total Liters", "Total Cost"],
+            rows.Select(item => (IReadOnlyList<string>)
+            [
+                $"{item.Year:D4}-{item.Month:D2}",
+                item.Branch,
+                item.Entries.ToString(CultureInfo.InvariantCulture),
+                item.TotalLiters.ToString("0.##", CultureInfo.InvariantCulture),
+                FormatPeso(item.TotalCost)
+            ]).ToList());
+    }
+
+    private static async Task<ReportResult> GetAbnormalFuelReportAsync(
+        FleetLinkDbContext db,
+        int? branchId,
+        DateTime? startDate,
+        DateTime? endDate,
+        int? vehicleId)
+    {
+        EnsureFuelReportAccess();
+        var query = BuildFuelQuery(db, branchId, startDate, endDate, vehicleId)
+            .Where(log => log.IsAbnormal);
+
+        var rows = await query
+            .OrderByDescending(log => log.FuelDate)
+            .ThenByDescending(log => log.FuelLogId)
+            .Select(log => new
+            {
+                log.FuelDate,
+                Vehicle = log.Vehicle.PlateNo,
+                Branch = log.Vehicle.Branch.BranchName,
+                log.Liters,
+                log.TotalCost,
+                log.Odometer,
+                log.KmPerLiter,
+                log.Vehicle.ExpectedKmPerLiter,
+                RecordedBy = log.RecordedByUser.FullName
+            })
+            .ToListAsync();
+
+        return new ReportResult(
+            "Abnormal fuel report",
+            ["Fuel Date", "Vehicle", "Branch", "Liters", "Total Cost", "Odometer", "Actual Km/L", "Expected Km/L", "Difference %", "Recorded By"],
+            rows.Select(item =>
+            {
+                var diffText = item.KmPerLiter.HasValue && item.ExpectedKmPerLiter > 0
+                    ? $"{decimal.Round((item.KmPerLiter.Value - item.ExpectedKmPerLiter) / item.ExpectedKmPerLiter * 100m, 1):+0.0;-0.0;0.0}%"
+                    : "-";
+                return (IReadOnlyList<string>)
+                [
+                    item.FuelDate.ToString("yyyy-MM-dd HH:mm"),
+                    item.Vehicle,
+                    item.Branch,
+                    item.Liters.ToString("0.##", CultureInfo.InvariantCulture),
+                    FormatPeso(item.TotalCost),
+                    item.Odometer.ToString("N0", CultureInfo.InvariantCulture),
+                    item.KmPerLiter?.ToString("0.##", CultureInfo.InvariantCulture) ?? "-",
+                    item.ExpectedKmPerLiter.ToString("0.##", CultureInfo.InvariantCulture),
+                    diffText,
+                    item.RecordedBy
+                ];
+            }).ToList());
+    }
+
+    private static async Task<ReportResult> GetFuelCostPerTripReportAsync(
+        FleetLinkDbContext db,
+        int? branchId,
+        DateTime? startDate,
+        DateTime? endDate,
+        int? vehicleId)
+    {
+        EnsureFuelReportAccess();
+        var query = BuildFuelQuery(db, branchId, startDate, endDate, vehicleId)
+            .Where(log => log.TripId.HasValue);
+
+        var rows = await query
+            .GroupBy(log => new
+            {
+                TripId = log.TripId!.Value,
+                Vehicle = log.Trip!.Vehicle.PlateNo,
+                Driver = log.Trip.Driver.FullName,
+                Branch = log.Trip.OriginBranch.BranchName,
+                log.Trip.Origin,
+                log.Trip.Destination,
+                log.Trip.Status,
+                log.Trip.PlannedDeparture
+            })
+            .Select(group => new
+            {
+                group.Key.TripId,
+                group.Key.Vehicle,
+                group.Key.Driver,
+                group.Key.Branch,
+                group.Key.Origin,
+                group.Key.Destination,
+                group.Key.Status,
+                group.Key.PlannedDeparture,
+                FuelLogs = group.Count(),
+                TotalLiters = group.Sum(log => log.Liters),
+                TotalCost = group.Sum(log => log.TotalCost),
+                AverageKmPerLiter = group.Where(log => log.KmPerLiter.HasValue).Average(log => (decimal?)log.KmPerLiter)
+            })
+            .OrderByDescending(item => item.PlannedDeparture)
+            .ThenByDescending(item => item.TripId)
+            .ToListAsync();
+
+        return new ReportResult(
+            "Fuel cost per trip",
+            ["Trip", "Vehicle", "Driver", "Origin Branch", "Origin", "Destination", "Trip Status", "Fuel Logs", "Total Liters", "Total Cost", "Average Km/L"],
+            rows.Select(item => (IReadOnlyList<string>)
+            [
+                $"Trip {item.TripId}",
+                item.Vehicle,
+                item.Driver,
+                item.Branch,
+                item.Origin,
+                item.Destination,
+                GetTripStatusName(item.Status),
+                item.FuelLogs.ToString(CultureInfo.InvariantCulture),
+                item.TotalLiters.ToString("0.##", CultureInfo.InvariantCulture),
+                FormatPeso(item.TotalCost),
+                item.AverageKmPerLiter?.ToString("0.##", CultureInfo.InvariantCulture) ?? "-"
+            ]).ToList());
+    }
+
+    private static IQueryable<FuelLog> BuildFuelQuery(
+        FleetLinkDbContext db,
+        int? branchId,
+        DateTime? startDate,
+        DateTime? endDate,
+        int? vehicleId)
+    {
+        var query = db.FuelLogs.AsNoTracking().ForCurrentBranch();
+        if (branchId.HasValue)
+        {
+            query = query.Where(log => log.Vehicle.BranchId == branchId.Value);
+        }
+        if (vehicleId.HasValue)
+        {
+            query = query.Where(log => log.VehicleId == vehicleId.Value);
+        }
+        return ApplyDateRange(query, log => log.FuelDate, startDate, endDate);
+    }
+
+    private static string FormatPeso(decimal amount) => $"₱{amount.ToString("N2", CultureInfo.InvariantCulture)}";
 
     private static async Task<ReportResult> GetVehicleReportAsync(FleetLinkDbContext db, int? branchId)
     {
@@ -242,17 +495,15 @@ public sealed class ReportsService
         FleetLinkDbContext db,
         int? branchId,
         DateTime? startDate,
-        DateTime? endDate)
+        DateTime? endDate,
+        int? vehicleId)
     {
-        var query = db.FuelLogs.AsNoTracking().AsQueryable();
-        if (branchId.HasValue)
-        {
-            query = query.Where(log => log.Vehicle.BranchId == branchId.Value);
-        }
-        query = ApplyDateRange(query, log => log.FuelDate, startDate, endDate);
+        EnsureFuelReportAccess();
+        var query = BuildFuelQuery(db, branchId, startDate, endDate, vehicleId);
 
         var rows = await query
             .OrderByDescending(log => log.FuelDate)
+            .ThenByDescending(log => log.FuelLogId)
             .Select(log => new
             {
                 log.FuelDate,
@@ -261,25 +512,31 @@ public sealed class ReportsService
                 log.TripId,
                 log.Liters,
                 log.TotalCost,
+                CostPerLiter = log.TotalCost / log.Liters,
                 log.Odometer,
                 log.KmPerLiter,
-                log.IsAbnormal
+                log.Vehicle.ExpectedKmPerLiter,
+                log.IsAbnormal,
+                RecordedBy = log.RecordedByUser.FullName
             })
             .ToListAsync();
 
         return new ReportResult(
-            "Fuel usage",
-            ["Fuel Date", "Vehicle", "Branch", "Trip ID", "Liters", "Total Cost", "Odometer", "Km/L", "Abnormal"],
+            "Fuel log list",
+            ["Fuel Date", "Vehicle", "Branch", "Trip", "Liters", "Total Cost", "Cost/Liter", "Odometer", "Km/L", "Expected Km/L", "Abnormal", "Recorded By"],
             rows.Select(log => (IReadOnlyList<string>)[
                 log.FuelDate.ToString("yyyy-MM-dd HH:mm"),
                 log.Vehicle,
                 log.Branch,
-                log.TripId?.ToString(CultureInfo.InvariantCulture) ?? string.Empty,
+                log.TripId.HasValue ? $"Trip {log.TripId.Value}" : "-",
                 log.Liters.ToString("0.##", CultureInfo.InvariantCulture),
-                log.TotalCost.ToString("0.##", CultureInfo.InvariantCulture),
-                log.Odometer.ToString(CultureInfo.InvariantCulture),
-                log.KmPerLiter?.ToString("0.##", CultureInfo.InvariantCulture) ?? string.Empty,
-                log.IsAbnormal ? "Yes" : "No"
+                FormatPeso(log.TotalCost),
+                FormatPeso(log.CostPerLiter),
+                log.Odometer.ToString("N0", CultureInfo.InvariantCulture),
+                log.KmPerLiter?.ToString("0.##", CultureInfo.InvariantCulture) ?? "-",
+                log.ExpectedKmPerLiter.ToString("0.##", CultureInfo.InvariantCulture),
+                log.IsAbnormal ? "Yes" : "No",
+                log.RecordedBy
             ]).ToList());
     }
 
@@ -436,6 +693,16 @@ public sealed class ReportsService
         if (!Permissions.CanAccess(user.Role, Module.Reports))
         {
             throw new UnauthorizedAccessException("You do not have permission to view reports.");
+        }
+    }
+
+    private static void EnsureFuelReportAccess()
+    {
+        var user = Session.CurrentUser
+            ?? throw new UnauthorizedAccessException("A logged-in user is required.");
+        if (!Permissions.CanAccess(user.Role, Module.FuelMonitor))
+        {
+            throw new UnauthorizedAccessException("You do not have permission to view fuel reports.");
         }
     }
 

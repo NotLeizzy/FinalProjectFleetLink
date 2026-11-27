@@ -31,6 +31,13 @@ public sealed class VehicleFuelHistoryForm : Form
         summaryLabel.Dock = DockStyle.Top; summaryLabel.Height = 30; summaryLabel.Padding = new Padding(5);
         chart.Dock = DockStyle.Bottom; chart.Height = 260;
         grid.Dock = DockStyle.Fill; grid.ReadOnly = true; grid.AllowUserToAddRows = false; grid.AllowUserToDeleteRows = false; grid.RowHeadersVisible = false; grid.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill; grid.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
+        grid.CellFormatting += (_, e) =>
+        {
+            if (e.RowIndex >= 0 && grid.Rows[e.RowIndex].Cells["Abnormal"].Value?.ToString() == "Yes")
+            {
+                e.CellStyle.BackColor = Color.MistyRose;
+            }
+        };
         Controls.Add(grid); Controls.Add(chart); Controls.Add(summaryLabel); Controls.Add(title);
     }
 
@@ -43,11 +50,11 @@ public sealed class VehicleFuelHistoryForm : Form
             grid.DataSource = result.Rows.Select(row => new
             {
                 Date = row.FuelDate.ToString("yyyy-MM-dd HH:mm"),
-                Trip = row.TripId?.ToString() ?? "-",
+                Trip = row.TripId.HasValue ? $"Trip {row.TripId.Value}" : "-",
                 Liters = row.Liters.ToString("0.##"),
-                TotalCost = row.TotalCost.ToString("0.##"),
-                CostPerLiter = row.CostPerLiter?.ToString("0.##") ?? "-",
-                row.Odometer,
+                TotalCost = $"₱{row.TotalCost:N2}",
+                CostPerLiter = row.CostPerLiter.HasValue ? $"₱{row.CostPerLiter.Value:N2}" : "-",
+                Odometer = row.Odometer.ToString("N0"),
                 KmPerLiter = row.KmPerLiter?.ToString("0.##") ?? "-",
                 ExpectedKmPerLiter = row.ExpectedKmPerLiter.ToString("0.##"),
                 Abnormal = row.IsAbnormal ? "Yes" : "No",
@@ -65,13 +72,22 @@ public sealed class VehicleFuelHistoryForm : Form
         chart.Plot.Clear();
         if (points.Count > 0)
         {
-            chart.Plot.Add.Scatter(
+            var actual = chart.Plot.Add.Scatter(
                 points.Select((_, index) => (double)index).ToArray(),
                 points.Select(row => (double)row.KmPerLiter!.Value).ToArray());
-            chart.Plot.Add.HorizontalLine((double)result.ExpectedKmPerLiter);
+            actual.LegendText = "Actual km/L";
+            var expectedLine = chart.Plot.Add.HorizontalLine((double)result.ExpectedKmPerLiter);
+            expectedLine.LegendText = $"Expected ({result.ExpectedKmPerLiter:0.##} km/L)";
+            chart.Plot.ShowLegend();
             chart.Plot.Axes.Bottom.SetTicks(
                 points.Select((_, index) => (double)index).ToArray(),
                 points.Select(row => row.FuelDate.ToString("MM-dd")).ToArray());
+        }
+        else
+        {
+            var expectedLine = chart.Plot.Add.HorizontalLine((double)result.ExpectedKmPerLiter);
+            expectedLine.LegendText = $"Expected ({result.ExpectedKmPerLiter:0.##} km/L)";
+            chart.Plot.ShowLegend();
         }
         chart.Plot.Title("Fuel efficiency history");
         chart.Plot.YLabel("Km/L");

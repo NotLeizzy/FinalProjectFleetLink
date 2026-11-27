@@ -112,6 +112,17 @@ public sealed class FuelMonitorService
     public async Task<IReadOnlyList<FuelLogTripOption>> GetFuelLogTripOptionsAsync(int vehicleId)
     {
         EnsureClerkAccess();
+        return await QueryVehicleTripOptionsAsync(vehicleId);
+    }
+
+    public async Task<IReadOnlyList<FuelLogTripOption>> GetTripFilterOptionsAsync(int vehicleId)
+    {
+        EnsureAccess();
+        return await QueryVehicleTripOptionsAsync(vehicleId);
+    }
+
+    private static async Task<IReadOnlyList<FuelLogTripOption>> QueryVehicleTripOptionsAsync(int vehicleId)
+    {
         await using var db = DbContextFactory.Create();
         return await db.Trips.AsNoTracking()
             .ForCurrentBranch()
@@ -124,13 +135,15 @@ public sealed class FuelMonitorService
             .ToListAsync();
     }
 
-    public async Task<FuelLogPreviousOption> GetPreviousFuelLogAsync(int vehicleId, DateTime fuelDate)
+    public async Task<FuelLogPreviousOption> GetPreviousFuelLogAsync(int vehicleId, DateTime fuelDate, int? excludeFuelLogId = null)
     {
         EnsureClerkAccess();
         await using var db = DbContextFactory.Create();
         var previous = await db.FuelLogs.AsNoTracking()
             .ForCurrentBranch()
-            .Where(log => log.VehicleId == vehicleId && log.FuelDate < fuelDate)
+            .Where(log => log.VehicleId == vehicleId
+                && log.FuelDate < fuelDate
+                && (!excludeFuelLogId.HasValue || log.FuelLogId != excludeFuelLogId.Value))
             .OrderByDescending(log => log.FuelDate)
             .ThenByDescending(log => log.FuelLogId)
             .Select(log => new FuelLogPreviousOption(log.Odometer, log.FuelDate))
@@ -142,11 +155,8 @@ public sealed class FuelMonitorService
     {
         EnsureClerkAccess();
         var now = DateTime.Now;
-        if (request.FuelDate > now.AddMinutes(5)) return Failure("Fuel date cannot be more than 5 minutes in the future.");
-        if (request.Liters <= 0) return Failure("Liters must be greater than zero.");
-        if (request.TotalCost < 0) return Failure("Total cost must be zero or greater.");
-        if (decimal.Round(request.TotalCost, 2) != request.TotalCost) return Failure("Total cost must have no more than two decimal places.");
-        if (request.Odometer < 0) return Failure("Odometer must be zero or greater.");
+        var basicError = ValidateBasicRequest(request, now);
+        if (basicError is not null) return Failure(basicError);
 
         await using var db = DbContextFactory.Create();
         var vehicle = await db.Vehicles.ForCurrentBranch().SingleOrDefaultAsync(item => item.VehicleId == request.VehicleId);
@@ -158,30 +168,20 @@ public sealed class FuelMonitorService
             .OrderBy(log => log.FuelDate).ThenBy(log => log.FuelLogId)
             .ToListAsync();
         var previous = logs.LastOrDefault(log => log.FuelDate < request.FuelDate);
+        var next = logs.FirstOrDefault(log => log.FuelDate > request.FuelDate);
         if (previous is not null && request.Odometer <= previous.Odometer)
         {
             return Failure($"Odometer must be greater than the previous reading of {previous.Odometer:N0} km ({previous.FuelDate:yyyy-MM-dd HH:mm}).");
         }
-
-        var warnings = new List<string>();
-        var costPerLiter = request.TotalCost / request.Liters;
-        if (request.Odometer < vehicle.CurrentOdometer) warnings.Add($"Odometer is below the vehicle's current odometer ({vehicle.CurrentOdometer:N0} km).");
-        if (previous is not null && request.Odometer - previous.Odometer > FuelSettings.LargeOdometerJumpWarnKm) warnings.Add($"Odometer jump exceeds {FuelSettings.LargeOdometerJumpWarnKm:N0} km.");
-        if (costPerLiter < FuelSettings.PricePerLiterWarnLow || costPerLiter > FuelSettings.PricePerLiterWarnHigh) warnings.Add($"Cost per liter ({costPerLiter:0.##}) is outside the usual range.");
-        if (logs.Any(log => log.FuelDate == request.FuelDate && log.Liters == request.Liters)) warnings.Add("A possible duplicate fuel log already exists for this vehicle, date/time, and liters.");
-
-        Trip? trip = null;
-        if (request.TripId.HasValue)
+        if (next is not null && request.Odometer >= next.Odometer)
         {
-            trip = await db.Trips.ForCurrentBranch().SingleOrDefaultAsync(item => item.TripId == request.TripId.Value && item.VehicleId == vehicle.VehicleId);
-            if (trip is null) return Failure("The selected trip is invalid for this vehicle or outside your branch scope.");
-            if (trip.Status != (int)TripStatus.Dispatched
-                && trip.Status != (int)TripStatus.InTransit
-                && trip.Status != (int)TripStatus.Completed) return Failure("The selected trip does not have an eligible status.");
-            var tripEnd = trip.ActualArrival ?? trip.PlannedArrival;
-            if (request.FuelDate < trip.PlannedDeparture.AddDays(-1) || request.FuelDate > tripEnd.AddDays(1)) warnings.Add("Fuel date is more than one day outside the trip time window.");
+            return Failure($"Odometer must be less than the next reading of {next.Odometer:N0} km ({next.FuelDate:yyyy-MM-dd HH:mm}).");
         }
 
+        var (tripError, tripWarning) = await ValidateTripAsync(db, vehicle.VehicleId, request.TripId, request.FuelDate);
+        if (tripError is not null) return Failure(tripError);
+
+        var warnings = BuildWarnings(request, vehicle, logs, previous, tripWarning);
         if (warnings.Count > 0 && !confirmWarnings)
         {
             return new FuelLogAddResult(false, "Please confirm the fuel warnings before saving.", warnings);
@@ -189,7 +189,6 @@ public sealed class FuelMonitorService
 
         var kmPerLiter = FuelEfficiencyCalculator.ComputeKmPerLiter(previous?.Odometer, request.Odometer, request.Liters);
         var abnormal = FuelEfficiencyCalculator.IsAbnormal(kmPerLiter, vehicle.ExpectedKmPerLiter, FuelSettings.AbnormalTolerance);
-        var next = logs.Where(log => log.FuelDate > request.FuelDate).OrderBy(log => log.FuelDate).ThenBy(log => log.FuelLogId).FirstOrDefault();
 
         await using var transaction = await db.Database.BeginTransactionAsync();
         var added = new FuelLog
@@ -206,14 +205,12 @@ public sealed class FuelMonitorService
         };
         db.FuelLogs.Add(added);
         if (request.Odometer > vehicle.CurrentOdometer) vehicle.CurrentOdometer = request.Odometer;
-        await db.SaveChangesAsync();
-
         if (next is not null)
         {
             next.KmPerLiter = FuelEfficiencyCalculator.ComputeKmPerLiter(request.Odometer, next.Odometer, next.Liters);
             next.IsAbnormal = FuelEfficiencyCalculator.IsAbnormal(next.KmPerLiter, vehicle.ExpectedKmPerLiter, FuelSettings.AbnormalTolerance);
-            await db.SaveChangesAsync();
         }
+        await db.SaveChangesAsync();
         await transaction.CommitAsync();
         return new FuelLogAddResult(true, Warnings: warnings, KmPerLiter: kmPerLiter, IsAbnormal: abnormal, ExpectedKmPerLiter: vehicle.ExpectedKmPerLiter);
     }
@@ -232,33 +229,35 @@ public sealed class FuelMonitorService
     {
         EnsureClerkAccess();
         var now = DateTime.Now;
-        if (request.FuelDate > now.AddMinutes(5)) return Failure("Fuel date cannot be more than 5 minutes in the future.");
-        if (request.Liters <= 0) return Failure("Liters must be greater than zero.");
-        if (request.TotalCost < 0 || decimal.Round(request.TotalCost, 2) != request.TotalCost) return Failure("Total cost must be zero or greater and have no more than two decimal places.");
-        if (request.Odometer < 0) return Failure("Odometer must be zero or greater.");
+        var basicError = ValidateBasicRequest(request, now);
+        if (basicError is not null) return Failure(basicError);
 
         await using var db = DbContextFactory.Create();
         var item = await db.FuelLogs.ForCurrentBranch().Include(log => log.Vehicle).SingleOrDefaultAsync(log => log.FuelLogId == fuelLogId);
         if (item is null) return Failure("The fuel log was not found or is outside your branch scope.");
         if (item.VehicleId != request.VehicleId) return Failure("The vehicle cannot be changed. Record a new log for the correct vehicle and contact the administrator about the incorrect log.");
+        if (item.Vehicle.Status == (int)VehicleStatus.Inactive) return Failure("Inactive vehicles cannot have fuel logs modified.");
         if (item.FuelDate < now.AddDays(-FuelSettings.MaxEditAgeDays)) return Failure($"Fuel logs older than {FuelSettings.MaxEditAgeDays} days are read-only.");
 
-        var logs = await db.FuelLogs.ForCurrentBranch().Where(log => log.VehicleId == item.VehicleId && log.FuelLogId != fuelLogId).OrderBy(log => log.FuelDate).ThenBy(log => log.FuelLogId).ToListAsync();
+        var logs = await db.FuelLogs.ForCurrentBranch()
+            .Where(log => log.VehicleId == item.VehicleId && log.FuelLogId != fuelLogId)
+            .OrderBy(log => log.FuelDate).ThenBy(log => log.FuelLogId)
+            .ToListAsync();
+        var oldNext = logs.FirstOrDefault(log => log.FuelDate > item.FuelDate);
         var previous = logs.LastOrDefault(log => log.FuelDate < request.FuelDate);
         var next = logs.FirstOrDefault(log => log.FuelDate > request.FuelDate);
-        if (previous is not null && request.Odometer <= previous.Odometer) return Failure($"Odometer must be greater than the previous reading of {previous.Odometer:N0} km.");
-        if (next is not null && request.Odometer >= next.Odometer) return Failure($"Odometer must be less than the next reading of {next.Odometer:N0} km.");
+        if (previous is not null && request.Odometer <= previous.Odometer) return Failure($"Odometer must be greater than the previous reading of {previous.Odometer:N0} km ({previous.FuelDate:yyyy-MM-dd HH:mm}).");
+        if (next is not null && request.Odometer >= next.Odometer) return Failure($"Odometer must be less than the next reading of {next.Odometer:N0} km ({next.FuelDate:yyyy-MM-dd HH:mm}).");
 
-        var warnings = new List<string>();
-        var costPerLiter = request.TotalCost / request.Liters;
-        if (request.Odometer < item.Vehicle.CurrentOdometer) warnings.Add($"Odometer is below the vehicle's current odometer ({item.Vehicle.CurrentOdometer:N0} km).");
-        if (previous is not null && request.Odometer - previous.Odometer > FuelSettings.LargeOdometerJumpWarnKm) warnings.Add($"Odometer jump exceeds {FuelSettings.LargeOdometerJumpWarnKm:N0} km.");
-        if (costPerLiter < FuelSettings.PricePerLiterWarnLow || costPerLiter > FuelSettings.PricePerLiterWarnHigh) warnings.Add($"Cost per liter ({costPerLiter:0.##}) is outside the usual range.");
-        if (logs.Any(log => log.FuelDate == request.FuelDate && log.Liters == request.Liters)) warnings.Add("A possible duplicate fuel log already exists for this vehicle, date/time, and liters.");
+        var (tripError, tripWarning) = await ValidateTripAsync(db, item.VehicleId, request.TripId, request.FuelDate);
+        if (tripError is not null) return Failure(tripError);
+
+        var warnings = BuildWarnings(request, item.Vehicle, logs, previous, tripWarning);
         if (warnings.Count > 0 && !confirmWarnings) return new FuelLogAddResult(false, "Please confirm the fuel warnings before saving.", warnings);
 
         var kmPerLiter = FuelEfficiencyCalculator.ComputeKmPerLiter(previous?.Odometer, request.Odometer, request.Liters);
         var abnormal = FuelEfficiencyCalculator.IsAbnormal(kmPerLiter, item.Vehicle.ExpectedKmPerLiter, FuelSettings.AbnormalTolerance);
+
         await using var transaction = await db.Database.BeginTransactionAsync();
         item.TripId = request.TripId;
         item.FuelDate = request.FuelDate;
@@ -268,14 +267,92 @@ public sealed class FuelMonitorService
         item.KmPerLiter = kmPerLiter;
         item.IsAbnormal = abnormal;
         if (request.Odometer > item.Vehicle.CurrentOdometer) item.Vehicle.CurrentOdometer = request.Odometer;
+
+        if (oldNext is not null && oldNext.FuelLogId != next?.FuelLogId)
+        {
+            var oldNextPrevious = logs.LastOrDefault(log => log.FuelDate < oldNext.FuelDate);
+            oldNext.KmPerLiter = FuelEfficiencyCalculator.ComputeKmPerLiter(oldNextPrevious?.Odometer, oldNext.Odometer, oldNext.Liters);
+            oldNext.IsAbnormal = FuelEfficiencyCalculator.IsAbnormal(oldNext.KmPerLiter, item.Vehicle.ExpectedKmPerLiter, FuelSettings.AbnormalTolerance);
+        }
+
         if (next is not null)
         {
             next.KmPerLiter = FuelEfficiencyCalculator.ComputeKmPerLiter(request.Odometer, next.Odometer, next.Liters);
             next.IsAbnormal = FuelEfficiencyCalculator.IsAbnormal(next.KmPerLiter, item.Vehicle.ExpectedKmPerLiter, FuelSettings.AbnormalTolerance);
         }
+
         await db.SaveChangesAsync();
         await transaction.CommitAsync();
         return new FuelLogAddResult(true, Warnings: warnings, KmPerLiter: kmPerLiter, IsAbnormal: abnormal, ExpectedKmPerLiter: item.Vehicle.ExpectedKmPerLiter);
+    }
+
+    private static string? ValidateBasicRequest(FuelLogRequest request, DateTime now)
+    {
+        if (request.FuelDate > now.AddMinutes(5)) return "Fuel date cannot be more than 5 minutes in the future.";
+        if (request.Liters <= 0) return "Liters must be greater than zero.";
+        if (request.TotalCost < 0 || decimal.Round(request.TotalCost, 2) != request.TotalCost)
+        {
+            return "Total cost must be zero or greater and have no more than two decimal places.";
+        }
+        if (request.Odometer < 0) return "Odometer must be zero or greater.";
+        return null;
+    }
+
+    private static async Task<(string? Error, string? Warning)> ValidateTripAsync(
+        FleetLinkDbContext db,
+        int vehicleId,
+        int? tripId,
+        DateTime fuelDate)
+    {
+        if (!tripId.HasValue) return (null, null);
+
+        var trip = await db.Trips.ForCurrentBranch()
+            .SingleOrDefaultAsync(item => item.TripId == tripId.Value && item.VehicleId == vehicleId);
+        if (trip is null) return ("The selected trip is invalid for this vehicle or outside your branch scope.", null);
+        if (trip.Status != (int)TripStatus.Dispatched
+            && trip.Status != (int)TripStatus.InTransit
+            && trip.Status != (int)TripStatus.Completed)
+        {
+            return ("The selected trip does not have an eligible status.", null);
+        }
+
+        var tripEnd = trip.ActualArrival ?? trip.PlannedArrival;
+        var warning = fuelDate < trip.PlannedDeparture.AddDays(-1) || fuelDate > tripEnd.AddDays(1)
+            ? "Fuel date is more than one day outside the trip time window."
+            : null;
+        return (null, warning);
+    }
+
+    private static List<string> BuildWarnings(
+        FuelLogRequest request,
+        Vehicle vehicle,
+        IReadOnlyList<FuelLog> otherLogs,
+        FuelLog? previous,
+        string? tripWarning)
+    {
+        var warnings = new List<string>();
+        var costPerLiter = request.TotalCost / request.Liters;
+        if (request.Odometer < vehicle.CurrentOdometer)
+        {
+            warnings.Add($"Odometer is below the vehicle's current odometer ({vehicle.CurrentOdometer:N0} km).");
+        }
+        if (previous is not null && request.Odometer - previous.Odometer > FuelSettings.LargeOdometerJumpWarnKm)
+        {
+            warnings.Add($"Odometer jump exceeds {FuelSettings.LargeOdometerJumpWarnKm:N0} km.");
+        }
+        if (costPerLiter < FuelSettings.PricePerLiterWarnLow || costPerLiter > FuelSettings.PricePerLiterWarnHigh)
+        {
+            warnings.Add($"Cost per liter (₱{costPerLiter:N2}) is outside the usual range (₱{FuelSettings.PricePerLiterWarnLow:N2} - ₱{FuelSettings.PricePerLiterWarnHigh:N2}).");
+        }
+        if (otherLogs.Any(log => log.FuelDate == request.FuelDate && log.Liters == request.Liters))
+        {
+            warnings.Add("A possible duplicate fuel log already exists for this vehicle, date/time, and liters.");
+        }
+        if (tripWarning is not null)
+        {
+            warnings.Add(tripWarning);
+        }
+        return warnings;
     }
 
     public async Task<FuelHistoryResult?> GetVehicleHistoryAsync(int vehicleId)
@@ -349,7 +426,7 @@ public sealed class FuelMonitorService
             query = query.Where(log => log.IsAbnormal);
         }
 
-        var rows = await query.OrderByDescending(log => log.FuelDate)
+        var rows = await query.OrderByDescending(log => log.FuelDate).ThenByDescending(log => log.FuelLogId)
             .Select(log => new FuelMonitorRow(
                 log.FuelLogId,
                 log.VehicleId,

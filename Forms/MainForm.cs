@@ -179,6 +179,7 @@ public sealed class MainForm : Form
             {
                 Role.Dispatcher => new DispatcherDashboardControl(),
                 Role.MaintenanceOfficer => new MaintenanceDashboardControl(),
+                Role.FuelFinanceClerk => new FuelDashboardControl(),
                 _ => new DashboardControl()
             },
             Module.Reports => new ReportsControl(),

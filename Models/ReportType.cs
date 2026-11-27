@@ -14,5 +14,8 @@ public enum ReportType
     CurrentAssignments,
     AssignmentHistory,
     ExpiringDocuments,
-    FuelConsumptionSummary
+    FuelConsumptionSummary,
+    MonthlyFuelCostPerBranch,
+    AbnormalFuelReport,
+    FuelCostPerTrip
 }

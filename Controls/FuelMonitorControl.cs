@@ -33,11 +33,17 @@ public sealed class FuelMonitorControl : UserControl
     private void InitializeControls()
     {
         var title = new Label { Text = "Fuel Monitor", Dock = DockStyle.Top, Height = 36, Font = new Font(UiStyles.DefaultFont, FontStyle.Bold), ForeColor = UiStyles.Text };
-        var filters = new Panel { Dock = DockStyle.Top, Height = 120 };
-        AddLabel(filters, "Branch", 0, 6);
+        var filters = new Panel { Dock = DockStyle.Top, Height = 90 };
+        var branchLabel = new Label { Text = "Branch", AutoSize = true, Location = new Point(0, 6) };
+        filters.Controls.Add(branchLabel);
         ConfigureCombo(branchComboBox, 50, 2, 150);
         branchComboBox.SelectedIndexChanged += async (_, _) => { if (!loading) await LoadVehiclesAndDataAsync(); };
         filters.Controls.Add(branchComboBox);
+        if (!Session.IsHeadOffice)
+        {
+            branchLabel.Visible = false;
+            branchComboBox.Visible = false;
+        }
         AddLabel(filters, "Vehicle", 215, 6);
         ConfigureCombo(vehicleComboBox, 270, 2, 130);
         vehicleComboBox.SelectedIndexChanged += async (_, _) => { if (!loading) await LoadTripsAndDataAsync(); };
@@ -45,12 +51,12 @@ public sealed class FuelMonitorControl : UserControl
         AddLabel(filters, "Trip", 415, 6);
         ConfigureCombo(tripComboBox, 450, 2, 150);
         filters.Controls.Add(tripComboBox);
-        AddLabel(filters, "From", 615, 6); ConfigureDatePicker(fromPicker, new Point(655, 2)); filters.Controls.Add(fromPicker);
-        AddLabel(filters, "To", 770, 6); ConfigureDatePicker(toPicker, new Point(800, 2)); filters.Controls.Add(toPicker);
+        AddLabel(filters, "From", 615, 6); ConfigureDatePicker(fromPicker, new Point(655, 2), DateTime.Today.AddDays(-30)); filters.Controls.Add(fromPicker);
+        AddLabel(filters, "To", 770, 6); ConfigureDatePicker(toPicker, new Point(800, 2), DateTime.Today); filters.Controls.Add(toPicker);
         abnormalOnlyCheckBox.Text = "Abnormal only"; abnormalOnlyCheckBox.AutoSize = true; abnormalOnlyCheckBox.Location = new Point(0, 42); filters.Controls.Add(abnormalOnlyCheckBox);
         applyButton.Text = "Apply"; applyButton.Width = 85; applyButton.Height = 30; applyButton.Location = new Point(120, 38); applyButton.Click += async (_, _) => await LoadDataAsync(); filters.Controls.Add(applyButton);
-        ConfigureActionButton(recordButton, "Record Fuel", 215, 38); ConfigureActionButton(editButton, "Edit", 325, 38); ConfigureActionButton(historyButton, "Vehicle History", 405, 38);
-        if (Session.CurrentUser?.Role == Role.FuelFinanceClerk)
+        ConfigureActionButton(recordButton, "Record Fuel", 215, 38); ConfigureActionButton(editButton, "Edit", 325, 38); ConfigureActionButton(historyButton, "Vehicle History", 435, 38);
+        if (Session.CurrentUser is not null && Permissions.GetAccessLevel(Session.CurrentUser.Role, Module.FuelMonitor) == AccessLevel.Full)
         {
             recordButton.Click += RecordButton_Click;
             editButton.Click += EditButton_Click;
@@ -74,7 +80,7 @@ public sealed class FuelMonitorControl : UserControl
     }
 
     private static void AddLabel(Control parent, string text, int left, int top) => parent.Controls.Add(new Label { Text = text, AutoSize = true, Location = new Point(left, top) });
-    private static void ConfigureDatePicker(DateTimePicker picker, Point location) { picker.Format = DateTimePickerFormat.Short; picker.Width = 105; picker.Location = location; picker.Value = DateTime.Today.AddDays(-30); }
+    private static void ConfigureDatePicker(DateTimePicker picker, Point location, DateTime value) { picker.Format = DateTimePickerFormat.Short; picker.Width = 105; picker.Location = location; picker.Value = value; }
 
     private void ConfigureGrid()
     {
@@ -110,7 +116,7 @@ public sealed class FuelMonitorControl : UserControl
     private async Task LoadTripsAndDataAsync()
     {
         var selected = vehicleComboBox.SelectedItem as FuelMonitorVehicleOption;
-        var trips = selected is null or { VehicleId: 0 } ? [] : await service.GetFuelLogTripOptionsAsync(selected.VehicleId);
+        var trips = selected is null or { VehicleId: 0 } ? [] : await service.GetTripFilterOptionsAsync(selected.VehicleId);
         var choices = new[] { new FuelLogTripFilterOption(null, "All trips") }.Concat(trips.Select(item => new FuelLogTripFilterOption(item.TripId, $"Trip {item.TripId}"))).ToList();
         tripComboBox.DataSource = choices; tripComboBox.DisplayMember = nameof(FuelLogTripFilterOption.DisplayName); tripComboBox.ValueMember = nameof(FuelLogTripFilterOption.TripId);
         await LoadDataAsync();
@@ -125,7 +131,7 @@ public sealed class FuelMonitorControl : UserControl
             var trip = tripComboBox.SelectedItem as FuelLogTripFilterOption;
             var result = await service.GetAsync(GetBranchId(), vehicle.VehicleId == 0 ? null : vehicle.VehicleId, fromPicker.Value.Date, toPicker.Value.Date, abnormalOnlyCheckBox.Checked, trip?.TripId);
             grid.DataSource = result.Rows.Select(row => new FuelMonitorDisplayRow(row)).ToList();
-            summaryLabel.Text = $"Total liters: {result.Summary.TotalLiters:0.##}    Total cost: {result.Summary.TotalCost:0.##}    Average Km/L: {result.Summary.AverageKmPerLiter:0.##}    Abnormal: {result.Summary.AbnormalCount}";
+            summaryLabel.Text = $"Total liters: {result.Summary.TotalLiters:N2}    Total cost: ₱{result.Summary.TotalCost:N2}    Average Km/L: {result.Summary.AverageKmPerLiter:0.##}    Abnormal: {result.Summary.AbnormalCount}";
             UpdateButtons();
         }
         catch (Exception ex) { MessageBox.Show("Fuel data could not be loaded.\n" + ex.Message, "Fuel Monitor Error", MessageBoxButtons.OK, MessageBoxIcon.Error); }
@@ -169,7 +175,7 @@ public sealed class FuelMonitorControl : UserControl
         public string RecordedBy { get; }
         public FuelMonitorDisplayRow(FuelMonitorRow row)
         {
-            FuelLogId = row.FuelLogId; VehicleId = row.VehicleId; FuelDateValue = row.FuelDate; Date = row.FuelDate.ToString("yyyy-MM-dd HH:mm"); PlateNo = row.PlateNo; Trip = row.TripDisplay; Liters = row.Liters.ToString("0.##"); TotalCost = row.TotalCost.ToString("0.##"); CostPerLiter = row.CostPerLiter.ToString("0.##"); Odometer = row.Odometer.ToString(); KmPerLiter = row.KmPerLiter?.ToString("0.##") ?? "-"; ExpectedKmPerLiter = row.ExpectedKmPerLiter.ToString("0.##"); Abnormal = row.IsAbnormal ? "Yes" : "No"; Branch = row.BranchName; RecordedBy = row.RecordedBy;
+            FuelLogId = row.FuelLogId; VehicleId = row.VehicleId; FuelDateValue = row.FuelDate; Date = row.FuelDate.ToString("yyyy-MM-dd HH:mm"); PlateNo = row.PlateNo; Trip = row.TripDisplay; Liters = row.Liters.ToString("0.##"); TotalCost = $"₱{row.TotalCost:N2}"; CostPerLiter = $"₱{row.CostPerLiter:N2}"; Odometer = row.Odometer.ToString("N0"); KmPerLiter = row.KmPerLiter?.ToString("0.##") ?? "-"; ExpectedKmPerLiter = row.ExpectedKmPerLiter.ToString("0.##"); Abnormal = row.IsAbnormal ? "Yes" : "No"; Branch = row.BranchName; RecordedBy = row.RecordedBy;
         }
         public DateTime FuelDate => FuelDateValue;
     }

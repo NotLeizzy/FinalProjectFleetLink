@@ -18,6 +18,8 @@ public sealed class FuelLogForm : Form
     private readonly Label efficiencyLabel = new();
     private readonly FuelLogEditItem? existing;
     private IReadOnlyList<FuelLogVehicleOption> vehicles = [];
+    private int? previousOdometer;
+    private bool loading;
     private sealed record TripChoice(int? TripId, string DisplayName, FuelLogTripOption? Trip);
 
     public FuelLogRequest Request => new(
@@ -44,7 +46,7 @@ public sealed class FuelLogForm : Form
 
     private void InitializeControls()
     {
-        var title = new Label { Text = "Record Fuel Usage", Dock = DockStyle.Top, Height = 38, Font = new Font(UiStyles.DefaultFont, FontStyle.Bold), ForeColor = UiStyles.Text };
+        var title = new Label { Text = Text, Dock = DockStyle.Top, Height = 38, Font = new Font(UiStyles.DefaultFont, FontStyle.Bold), ForeColor = UiStyles.Text };
         var layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 10, Padding = new Padding(12) };
         layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 190));
         layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
@@ -59,12 +61,12 @@ public sealed class FuelLogForm : Form
         AddRow(layout, 8, "Cost per liter", priceLabel);
         AddRow(layout, 9, "Computed km/L", efficiencyLabel);
         vehicleComboBox.DropDownStyle = ComboBoxStyle.DropDownList;
-        vehicleComboBox.SelectedIndexChanged += async (_, _) => await VehicleChangedAsync();
+        vehicleComboBox.SelectedIndexChanged += async (_, _) => { if (!loading) await VehicleChangedAsync(); };
         tripComboBox.DropDownStyle = ComboBoxStyle.DropDownList;
         fuelDatePicker.Format = DateTimePickerFormat.Custom;
         fuelDatePicker.CustomFormat = "yyyy-MM-dd HH:mm";
-        fuelDatePicker.Value = existing?.FuelDate ?? DateTime.Now;
-        fuelDatePicker.MaxDate = DateTime.Now.AddMinutes(5);
+        var now = DateTime.Now;
+        fuelDatePicker.Value = existing?.FuelDate ?? new DateTime(now.Year, now.Month, now.Day, now.Hour, now.Minute, 0);
         ConfigureDecimal(litersInput, 2, 0.01m);
         ConfigureDecimal(totalCostInput, 2, 0.01m);
         ConfigureInteger(odometerInput);
@@ -78,7 +80,13 @@ public sealed class FuelLogForm : Form
         litersInput.ValueChanged += (_, _) => UpdateHelpers();
         totalCostInput.ValueChanged += (_, _) => UpdateHelpers();
         odometerInput.ValueChanged += (_, _) => UpdateHelpers();
-        fuelDatePicker.ValueChanged += (_, _) => UpdateHelpers();
+        fuelDatePicker.ValueChanged += async (_, _) =>
+        {
+            if (!loading && vehicleComboBox.SelectedItem is FuelLogVehicleOption vehicle)
+            {
+                await UpdatePreviousAsync(vehicle.VehicleId);
+            }
+        };
         var buttons = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.RightToLeft };
         var save = new Button { Text = "Save", Width = 95, Height = 34 };
         var cancel = new Button { Text = "Cancel", Width = 95, Height = 34, DialogResult = DialogResult.Cancel };
@@ -112,21 +120,27 @@ public sealed class FuelLogForm : Form
     {
         try
         {
+            loading = true;
             vehicles = await service.GetFuelLogVehicleOptionsAsync();
             vehicleComboBox.DataSource = vehicles.ToList();
             vehicleComboBox.DisplayMember = nameof(FuelLogVehicleOption.PlateNo);
             vehicleComboBox.ValueMember = nameof(FuelLogVehicleOption.VehicleId);
             if (existing is not null) vehicleComboBox.SelectedValue = existing.VehicleId;
+            loading = false;
             await VehicleChangedAsync();
         }
-        catch (Exception ex) { MessageBox.Show("Fuel vehicles could not be loaded.\n" + ex.Message, "Fuel", MessageBoxButtons.OK, MessageBoxIcon.Error); }
+        catch (Exception ex)
+        {
+            loading = false;
+            MessageBox.Show("Fuel vehicles could not be loaded.\n" + ex.Message, "Fuel", MessageBoxButtons.OK, MessageBoxIcon.Error);
+        }
     }
 
     private async Task VehicleChangedAsync()
     {
         if (vehicleComboBox.SelectedItem is not FuelLogVehicleOption vehicle) return;
         expectedLabel.Text = $"{vehicle.ExpectedKmPerLiter:0.##} km/L";
-        if (odometerInput.Value == 0) odometerInput.Value = vehicle.CurrentOdometer;
+        if (existing is null) odometerInput.Value = vehicle.CurrentOdometer;
         try
         {
             var trips = await service.GetFuelLogTripOptionsAsync(vehicle.VehicleId);
@@ -139,38 +153,50 @@ public sealed class FuelLogForm : Form
         }
         catch (Exception ex) { MessageBox.Show("Trips could not be loaded.\n" + ex.Message, "Fuel", MessageBoxButtons.OK, MessageBoxIcon.Error); }
         await UpdatePreviousAsync(vehicle.VehicleId);
-        UpdateHelpers();
     }
 
     private async Task UpdatePreviousAsync(int vehicleId)
     {
-        var previous = await service.GetPreviousFuelLogAsync(vehicleId, fuelDatePicker.Value);
-        previousLabel.Text = previous.Odometer.HasValue ? $"{previous.Odometer:N0} km on {previous.FuelDate:yyyy-MM-dd HH:mm}" : "None (first log)";
-        if (vehicleComboBox.SelectedItem is FuelLogVehicleOption vehicle)
+        try
         {
-            if (litersInput.Value > 0)
-            {
-                var km = FuelEfficiencyCalculator.ComputeKmPerLiter(previous.Odometer, decimal.ToInt32(odometerInput.Value), litersInput.Value);
-                var abnormal = FuelEfficiencyCalculator.IsAbnormal(km, vehicle.ExpectedKmPerLiter, FuelSettings.AbnormalTolerance);
-                efficiencyLabel.Text = km.HasValue ? $"{km:0.##} km/L - {(abnormal ? "Abnormal" : "Normal")}" : "- (first log)";
-                efficiencyLabel.ForeColor = abnormal ? Color.Firebrick : Color.ForestGreen;
-            }
+            var previous = await service.GetPreviousFuelLogAsync(vehicleId, fuelDatePicker.Value, existing?.FuelLogId);
+            previousOdometer = previous.Odometer;
+            previousLabel.Text = previous.Odometer.HasValue
+                ? $"{previous.Odometer:N0} km on {previous.FuelDate:yyyy-MM-dd HH:mm}"
+                : "None (first log)";
         }
+        catch (Exception ex)
+        {
+            previousOdometer = null;
+            previousLabel.Text = "Unavailable";
+            MessageBox.Show("Previous fuel log could not be loaded.\n" + ex.Message, "Fuel", MessageBoxButtons.OK, MessageBoxIcon.Error);
+        }
+        UpdateHelpers();
     }
 
     private void UpdateHelpers()
     {
-        if (litersInput.Value > 0) priceLabel.Text = $"{totalCostInput.Value / litersInput.Value:0.##} per liter";
-        else priceLabel.Text = "-";
-        if (vehicleComboBox.SelectedItem is not FuelLogVehicleOption vehicle || litersInput.Value <= 0) { efficiencyLabel.Text = "-"; return; }
+        priceLabel.Text = litersInput.Value > 0
+            ? $"₱{totalCostInput.Value / litersInput.Value:N2} per liter"
+            : "-";
+        if (vehicleComboBox.SelectedItem is not FuelLogVehicleOption vehicle || litersInput.Value <= 0)
+        {
+            efficiencyLabel.Text = "-";
+            efficiencyLabel.ForeColor = UiStyles.Text;
+            return;
+        }
         try
         {
-            var km = FuelEfficiencyCalculator.ComputeKmPerLiter(vehicle.PreviousOdometer, decimal.ToInt32(odometerInput.Value), litersInput.Value);
+            var km = FuelEfficiencyCalculator.ComputeKmPerLiter(previousOdometer, decimal.ToInt32(odometerInput.Value), litersInput.Value);
             var abnormal = FuelEfficiencyCalculator.IsAbnormal(km, vehicle.ExpectedKmPerLiter, FuelSettings.AbnormalTolerance);
             efficiencyLabel.Text = km.HasValue ? $"{km:0.##} km/L - {(abnormal ? "Abnormal" : "Normal")}" : "- (first log)";
             efficiencyLabel.ForeColor = abnormal ? Color.Firebrick : Color.ForestGreen;
         }
-        catch { efficiencyLabel.Text = "Invalid odometer"; efficiencyLabel.ForeColor = Color.Firebrick; }
+        catch
+        {
+            efficiencyLabel.Text = "Invalid odometer";
+            efficiencyLabel.ForeColor = Color.Firebrick;
+        }
     }
 
     private async void Save_Click(object? sender, EventArgs e)

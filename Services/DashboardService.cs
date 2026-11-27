@@ -63,7 +63,7 @@ public sealed class DashboardService
         var vehicles = db.Vehicles.AsNoTracking();
         var drivers = db.Drivers.AsNoTracking();
         var trips = db.Trips.AsNoTracking();
-        var fuelLogs = db.FuelLogs.AsNoTracking();
+        var fuelLogs = db.FuelLogs.AsNoTracking().ForCurrentBranch();
         var maintenance = db.Maintenances.AsNoTracking().ForCurrentBranch();
         var currentAssignments = db.VehicleAssignments
             .AsNoTracking()
