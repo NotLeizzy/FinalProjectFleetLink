@@ -52,6 +52,14 @@ public static class BranchScope
             : query.Where(maintenance => maintenance.Vehicle.BranchId == Session.CurrentUser!.BranchId);
     }
 
+    public static IQueryable<FuelLog> ForCurrentBranch(this IQueryable<FuelLog> query)
+    {
+        EnsureLoggedIn();
+        return Session.IsHeadOffice
+            ? query
+            : query.Where(fuelLog => fuelLog.Vehicle.BranchId == Session.CurrentUser!.BranchId);
+    }
+
     private static void EnsureLoggedIn()
     {
         if (!Session.IsLoggedIn)

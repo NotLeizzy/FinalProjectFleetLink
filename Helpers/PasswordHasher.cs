@@ -12,6 +12,6 @@ public static class PasswordHasher
     {
         return !string.IsNullOrWhiteSpace(password)
             && !string.IsNullOrWhiteSpace(hash)
-            && BCrypt.Net.BCrypt.EnhancedVerify(password, hash);
+            && BCrypt.Net.BCrypt.EnhancedVerify(password, hash, BCrypt.Net.HashType.SHA512);
     }
 }
