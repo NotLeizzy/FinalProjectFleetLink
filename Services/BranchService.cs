@@ -170,7 +170,11 @@ public sealed class BranchService
 
         if (check.HasBlockingRecords)
         {
-            return new BranchActionResult(false, null, check);
+            // Return a clear business error mentioning all blocking record types for service callers.
+            return new BranchActionResult(
+                false,
+                $"Branch cannot be deactivated while it has {check.ActiveVehicles} active vehicle(s), {check.ActiveDrivers} active driver(s), and {check.UnfinishedTrips} unfinished trip(s).",
+                check);
         }
 
         if (check.ActiveUsers > 0 && !allowActiveUsers)

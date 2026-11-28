@@ -1,11 +1,11 @@
-using FinalProjectFleetLink.Data;
 using FinalProjectFleetLink.Helpers;
-using Microsoft.EntityFrameworkCore;
+using FinalProjectFleetLink.Services;
 
 namespace FinalProjectFleetLink.Forms;
 
 public sealed class LoginForm : Form
 {
+    private readonly AuthService authService = new();
     private readonly TextBox emailTextBox = new();
     private readonly TextBox passwordTextBox = new();
     private readonly CheckBox showPasswordCheckBox = new();
@@ -144,26 +144,18 @@ public sealed class LoginForm : Form
         SetBusy(true);
         try
         {
-            await using var db = DbContextFactory.Create();
-            var user = await db.UserAccounts
-                .Include(account => account.Branch)
-                .SingleOrDefaultAsync(account => account.Email.ToLower() == email);
-
-            if (user is null || !PasswordHasher.Verify(password, user.PasswordHash))
+            var result = await authService.LoginAsync(email, password);
+            if (!result.Success)
             {
-                RegisterFailedAttempt();
-                ShowStatus("Invalid email or password");
-                return;
-            }
-
-            if (!user.IsActive)
-            {
-                ShowStatus("This account is deactivated");
+                if (string.Equals(result.ErrorMessage, "Invalid email or password", StringComparison.Ordinal))
+                {
+                    RegisterFailedAttempt();
+                }
+                ShowStatus(result.ErrorMessage ?? "Invalid email or password");
                 return;
             }
 
             failedAttempts = 0;
-            Session.Login(user, password);
             Hide();
             if (Session.MustChangePassword)
             {

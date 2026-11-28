@@ -6,7 +6,9 @@ namespace FinalProjectFleetLink
     public class DbConnections
     {
         public string ConnectionString { get; } =
-            @"Data Source=LAPTOP-L61316P6\MSSQLSERVER03;
+            Environment.GetEnvironmentVariable("FLEETLINK_TEST_CONNECTION") is { Length: > 0 } testConnection
+                ? testConnection
+                : @"Data Source=LAPTOP-L61316P6\MSSQLSERVER03;
               Initial Catalog=FleetLinkDB;
               Integrated Security=True;
               Encrypt=True;

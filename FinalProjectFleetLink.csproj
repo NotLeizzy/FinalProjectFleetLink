@@ -15,6 +15,7 @@
 
   <ItemGroup>
     <Compile Remove="FuelEfficiencyTests/**/*.cs" />
+    <Compile Remove="FleetLink.Tests/**/*.cs" />
     <PackageReference Include="BCrypt.Net-Next" Version="4.0.3" />
     <PackageReference Include="Microsoft.EntityFrameworkCore" Version="10.0.0" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.0">

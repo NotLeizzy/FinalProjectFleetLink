@@ -55,8 +55,8 @@ public sealed class AssignmentService
         var query = db.VehicleAssignments.AsNoTracking().ForCurrentBranch();
         query = query.Where(assignment => assignment.EndDate == null);
         query = ApplyBranchFilter(query, branchId);
-        return await ProjectAssignments(query)
-            .OrderBy(item => item.PlateNo)
+        // Order on the entity query before projecting to the positional record so EF Core can translate ORDER BY.
+        return await ProjectAssignments(query.OrderBy(assignment => assignment.Vehicle.PlateNo))
             .ToListAsync();
     }
 
@@ -82,8 +82,8 @@ public sealed class AssignmentService
         {
             query = query.Where(assignment => assignment.StartDate <= endDate.Value);
         }
-        return await ProjectAssignments(query)
-            .OrderByDescending(item => item.StartDate)
+        // Order on the entity query before projecting to the positional record so EF Core can translate ORDER BY.
+        return await ProjectAssignments(query.OrderByDescending(assignment => assignment.StartDate))
             .ToListAsync();
     }
 
