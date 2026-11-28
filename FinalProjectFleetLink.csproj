@@ -11,6 +11,12 @@
   <ItemGroup>
     <None Include=".github\copilot-instructions.md" />
     <None Include="FuelEfficiencyTests\FuelEfficiencyTests.csproj" />
+    <EmbeddedResource Include="Design\logo.png">
+      <LogicalName>FleetLink.Logo.png</LogicalName>
+    </EmbeddedResource>
+    <Content Include="Design\logo.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
   </ItemGroup>
 
   <ItemGroup>
