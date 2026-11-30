@@ -150,7 +150,7 @@ public sealed class ShipmentForm : Form
         }
         catch (Exception ex)
         {
-            Ui.Error("Shipment options could not be loaded.\n" + ex.Message, "Shipment Error");
+            Ui.Error("Shipment options could not be loaded.\n" + ExceptionHelper.ToFriendlyMessage(ex), "Shipment Error");
             DialogResult = DialogResult.Cancel;
         }
     }
@@ -203,15 +203,15 @@ public sealed class ShipmentForm : Form
         }
         catch (ArgumentException ex)
         {
-            Ui.Warn(ex.Message, "Validation Error");
+            Ui.Warn(ExceptionHelper.ToFriendlyMessage(ex), "Validation Error");
         }
         catch (UnauthorizedAccessException ex)
         {
-            Ui.Warn(ex.Message, "Access Denied");
+            Ui.Warn(ExceptionHelper.ToFriendlyMessage(ex), "Access Denied");
         }
         catch (Exception ex)
         {
-            Ui.Error("The shipment could not be saved.\n" + ex.Message, "Shipment Error");
+            Ui.Error("The shipment could not be saved.\n" + ExceptionHelper.ToFriendlyMessage(ex), "Shipment Error");
         }
         finally
         {

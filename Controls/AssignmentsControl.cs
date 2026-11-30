@@ -283,7 +283,7 @@ public sealed class AssignmentsControl : UserControl
         }
         catch (Exception ex)
         {
-            Ui.Error("Assignments could not be loaded.\n" + ex.Message, "Assignments Error");
+            Ui.Error("Assignments could not be loaded.\n" + ExceptionHelper.ToFriendlyMessage(ex), "Assignments Error");
         }
         finally
         {
@@ -340,7 +340,7 @@ public sealed class AssignmentsControl : UserControl
         }
         catch (Exception ex)
         {
-            Ui.Warn(ex.Message, "End Assignment");
+            Ui.Warn(ExceptionHelper.ToFriendlyMessage(ex), "End Assignment");
         }
     }
 

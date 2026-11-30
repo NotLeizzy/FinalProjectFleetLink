@@ -161,7 +161,7 @@ public sealed class UserForm : Form
         }
         catch (Exception ex)
         {
-            Ui.Error("User form data could not be loaded.\n" + ex.Message, "User Error");
+            Ui.Error("User form data could not be loaded.\n" + ExceptionHelper.ToFriendlyMessage(ex), "User Error");
         }
     }
 
@@ -202,15 +202,15 @@ public sealed class UserForm : Form
         }
         catch (ArgumentException ex)
         {
-            Ui.Warn(ex.Message, "Validation Error");
+            Ui.Warn(ExceptionHelper.ToFriendlyMessage(ex), "Validation Error");
         }
         catch (UnauthorizedAccessException ex)
         {
-            Ui.Warn(ex.Message, "Access Denied");
+            Ui.Warn(ExceptionHelper.ToFriendlyMessage(ex), "Access Denied");
         }
         catch (Exception ex)
         {
-            Ui.Error("The user could not be saved.\n" + ex.Message, "Save Error");
+            Ui.Error("The user could not be saved.\n" + ExceptionHelper.ToFriendlyMessage(ex), "Save Error");
         }
         finally
         {

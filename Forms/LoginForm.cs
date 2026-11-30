@@ -157,14 +157,6 @@ public sealed class LoginForm : Form
 
             failedAttempts = 0;
             Hide();
-            if (Session.MustChangePassword)
-            {
-                MessageBox.Show(
-                    "Please change your password",
-                    "Password Change Required",
-                    MessageBoxButtons.OK,
-                    MessageBoxIcon.Information);
-            }
 
             using var mainForm = new MainForm();
             mainForm.ShowDialog(this);
@@ -177,7 +169,7 @@ public sealed class LoginForm : Form
         catch (Exception ex)
         {
             MessageBox.Show(
-                "Login failed. Please try again.\n" + ex.Message,
+                "Login failed. Please try again.\n" + ExceptionHelper.ToFriendlyMessage(ex),
                 "Login Error",
                 MessageBoxButtons.OK,
                 MessageBoxIcon.Error);

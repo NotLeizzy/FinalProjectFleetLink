@@ -250,7 +250,7 @@ public sealed class UsersControl : UserControl
         }
         catch (Exception ex)
         {
-            Ui.Error("Users could not be loaded.\n" + ex.Message, "Users Error");
+            Ui.Error("Users could not be loaded.\n" + ExceptionHelper.ToFriendlyMessage(ex), "Users Error");
         }
     }
 
@@ -293,7 +293,7 @@ public sealed class UsersControl : UserControl
         }
         catch (Exception ex)
         {
-            Ui.Warn(ex.Message, "Account Error");
+            Ui.Warn(ExceptionHelper.ToFriendlyMessage(ex), "Account Error");
         }
     }
 

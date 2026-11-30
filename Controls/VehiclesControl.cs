@@ -220,7 +220,7 @@ public sealed class VehiclesControl : UserControl
         }
         catch (Exception ex)
         {
-            Ui.Error("Branches could not be loaded.\n" + ex.Message, "Load Error");
+            Ui.Error("Branches could not be loaded.\n" + ExceptionHelper.ToFriendlyMessage(ex), "Load Error");
         }
     }
 
@@ -267,7 +267,7 @@ public sealed class VehiclesControl : UserControl
         }
         catch (Exception ex)
         {
-            Ui.Error("Vehicles could not be loaded.\n" + ex.Message, "Load Error");
+            Ui.Error("Vehicles could not be loaded.\n" + ExceptionHelper.ToFriendlyMessage(ex), "Load Error");
         }
     }
 
@@ -325,7 +325,7 @@ public sealed class VehiclesControl : UserControl
         }
         catch (Exception ex)
         {
-            Ui.Error("Status change failed.\n" + ex.Message, "Vehicle Action Error");
+            Ui.Error("Status change failed.\n" + ExceptionHelper.ToFriendlyMessage(ex), "Vehicle Action Error");
         }
     }
 
@@ -342,7 +342,7 @@ public sealed class VehiclesControl : UserControl
         }
         catch (Exception ex)
         {
-            Ui.Error("Delete failed.\n" + ex.Message, "Delete Error");
+            Ui.Error("Delete failed.\n" + ExceptionHelper.ToFriendlyMessage(ex), "Delete Error");
         }
     }
 

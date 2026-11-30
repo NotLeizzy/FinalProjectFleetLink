@@ -13,18 +13,22 @@ public sealed class MaintenanceControl : UserControl
     private readonly TextBox searchTextBox = new();
     private readonly ComboBox typeComboBox = new();
     private readonly ComboBox statusComboBox = new();
+    private readonly Label branchLabel = new() { Text = "Branch", AutoSize = true, ForeColor = AppTheme.TextSecondary, BackColor = Color.Transparent, Margin = new Padding(0, 8, 4, 6) };
     private readonly ComboBox branchComboBox = new();
     private readonly DateTimePicker fromPicker = new();
     private readonly DateTimePicker toPicker = new();
     private readonly CheckBox dueOnlyCheckBox = new();
     private readonly CheckBox showClosedCheckBox = new();
     private readonly DataGridView grid = new();
+    private readonly Label inlineErrorLabel = new();
+    private readonly Button scheduleButton = new();
     private readonly Button editButton = new();
     private readonly Button cancelButton = new();
     private readonly Button startButton = new();
     private readonly Button recordButton = new();
     private readonly Button historyButton = new();
     private bool loading;
+    private bool branchesLoaded;
 
     public MaintenanceControl()
     {
@@ -100,11 +104,17 @@ public sealed class MaintenanceControl : UserControl
         ConfigureEnumFilter(statusComboBox, CreateAll<MaintenanceStatus>());
         filters.Controls.Add(statusComboBox);
 
-        AddLabel(filters, "Branch");
+        filters.Controls.Add(branchLabel);
         branchComboBox.DropDownStyle = ComboBoxStyle.DropDownList;
         branchComboBox.Width = 150;
         branchComboBox.Margin = new Padding(0, 4, AppTheme.SpacingMD, 6);
+        branchComboBox.SelectedIndexChanged += async (_, _) => { if (!loading) await LoadAsync(); };
         filters.Controls.Add(branchComboBox);
+        if (!Session.IsHeadOffice && Session.CurrentUser?.Role != Role.Administrator)
+        {
+            branchLabel.Visible = false;
+            branchComboBox.Visible = false;
+        }
 
         AddLabel(filters, "From");
         ConfigureDate(fromPicker, DateTime.Today.AddMonths(-1));
@@ -128,23 +138,39 @@ public sealed class MaintenanceControl : UserControl
         apply.Click += async (_, _) => await LoadAsync();
         filters.Controls.Add(apply);
 
-        var schedule = new Button();
-        ConfigureButton(schedule, $"{Icons.Add} Schedule", 110, isPrimary: true);
+        ConfigureButton(scheduleButton, $"{Icons.Add} Schedule", 110, isPrimary: true);
         ConfigureButton(editButton, $"{Icons.Edit} Edit", 92);
         ConfigureButton(cancelButton, "Cancel", 88);
         ConfigureButton(startButton, "Start Work", 108);
         ConfigureButton(recordButton, $"{Icons.Check} Record Service", 136);
         ConfigureButton(historyButton, $"{Icons.Reports} Vehicle History", 136);
-        schedule.Click += Schedule_Click;
+        scheduleButton.Click += Schedule_Click;
         editButton.Click += Edit_Click;
         cancelButton.Click += Cancel_Click;
         startButton.Click += Start_Click;
         recordButton.Click += Record_Click;
         historyButton.Click += History_Click;
-        filters.Controls.AddRange([schedule, editButton, cancelButton, startButton, recordButton, historyButton]);
+        if (Session.CurrentUser?.Role == Role.FleetManager)
+        {
+            scheduleButton.Visible = false;
+            editButton.Visible = false;
+            cancelButton.Visible = false;
+            startButton.Visible = false;
+            recordButton.Visible = false;
+        }
+        filters.Controls.AddRange([scheduleButton, editButton, cancelButton, startButton, recordButton, historyButton]);
         filterCard.Controls.Add(filters);
 
         var spacer = new Panel { Dock = DockStyle.Top, Height = AppTheme.SpacingMD, BackColor = Color.Transparent };
+
+        inlineErrorLabel.Dock = DockStyle.Top;
+        inlineErrorLabel.Height = 32;
+        inlineErrorLabel.Visible = false;
+        inlineErrorLabel.Font = AppTheme.BodySmall;
+        inlineErrorLabel.ForeColor = AppTheme.ErrorText;
+        inlineErrorLabel.BackColor = AppTheme.ErrorBackground;
+        inlineErrorLabel.Padding = new Padding(AppTheme.SpacingSM, 0, AppTheme.SpacingSM, 0);
+        inlineErrorLabel.TextAlign = ContentAlignment.MiddleLeft;
 
         ConfigureGrid();
         var gridCard = new RoundedCard
@@ -157,6 +183,7 @@ public sealed class MaintenanceControl : UserControl
             Padding = new Padding(AppTheme.SpacingLG)
         };
         gridCard.Controls.Add(grid);
+        gridCard.Controls.Add(inlineErrorLabel);
 
         Controls.Add(gridCard);
         Controls.Add(spacer);
@@ -172,14 +199,36 @@ public sealed class MaintenanceControl : UserControl
         loading = true;
         try
         {
+            if (!branchesLoaded)
+            {
+                var branches = await BranchFilterService.GetOptionsAsync(Module.Maintenance);
+                branchComboBox.DataSource = branches.ToList();
+                branchComboBox.DisplayMember = nameof(BranchFilterOption.DisplayName);
+                branchComboBox.ValueMember = nameof(BranchFilterOption.BranchId);
+                branchesLoaded = true;
+            }
+
             var branch = branchComboBox.SelectedItem as BranchFilterOption;
+            var branchId = branch?.BranchId;
+            if (!Session.IsHeadOffice && branchId is null)
+            {
+                branchId = Session.CurrentUser?.BranchId;
+            }
             MaintenanceType? type = typeComboBox.SelectedItem is EnumOption<MaintenanceType> typeOption && typeComboBox.SelectedIndex > 0 ? typeOption.Value : null;
             MaintenanceStatus? status = statusComboBox.SelectedItem is EnumOption<MaintenanceStatus> statusOption && statusComboBox.SelectedIndex > 0 ? statusOption.Value : null;
-            var rows = await service.GetMaintenanceAsync(searchTextBox.Text, type, status, branch?.BranchId, DateOnly.FromDateTime(fromPicker.Value), DateOnly.FromDateTime(toPicker.Value), dueOnlyCheckBox.Checked, showClosedCheckBox.Checked);
+            var rows = await service.GetMaintenanceAsync(searchTextBox.Text, type, status, branchId, DateOnly.FromDateTime(fromPicker.Value), DateOnly.FromDateTime(toPicker.Value), dueOnlyCheckBox.Checked, showClosedCheckBox.Checked);
+            inlineErrorLabel.Visible = false;
+            inlineErrorLabel.Text = string.Empty;
             grid.DataSource = rows.ToList();
             UpdateButtons();
         }
-        catch (Exception ex) { Ui.Error("Maintenance could not be loaded.\n" + ex.Message, "Maintenance"); }
+        catch (Exception ex)
+        {
+            inlineErrorLabel.Text = "Maintenance could not be loaded: " + ExceptionHelper.ToFriendlyMessage(ex);
+            inlineErrorLabel.Visible = true;
+            grid.DataSource = Array.Empty<MaintenanceListItem>();
+            UpdateButtons();
+        }
         finally { loading = false; }
     }
 
@@ -252,10 +301,12 @@ public sealed class MaintenanceControl : UserControl
     private void UpdateButtons()
     {
         var item = Selected();
-        editButton.Enabled = item?.Status == MaintenanceStatus.Scheduled;
-        cancelButton.Enabled = item?.Status is MaintenanceStatus.Scheduled or MaintenanceStatus.InProgress;
-        startButton.Enabled = item?.Status == MaintenanceStatus.Scheduled && Session.CurrentUser?.Role == Role.MaintenanceOfficer;
-        recordButton.Enabled = item?.Status == MaintenanceStatus.InProgress && Session.CurrentUser?.Role == Role.MaintenanceOfficer;
+        var isOfficer = Session.CurrentUser?.Role == Role.MaintenanceOfficer;
+        scheduleButton.Enabled = isOfficer;
+        editButton.Enabled = isOfficer && item?.Status == MaintenanceStatus.Scheduled;
+        cancelButton.Enabled = isOfficer && item?.Status is MaintenanceStatus.Scheduled or MaintenanceStatus.InProgress;
+        startButton.Enabled = isOfficer && item?.Status == MaintenanceStatus.Scheduled;
+        recordButton.Enabled = isOfficer && item?.Status == MaintenanceStatus.InProgress;
         historyButton.Enabled = item is not null;
     }
 

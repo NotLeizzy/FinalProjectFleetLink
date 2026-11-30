@@ -118,7 +118,7 @@ public sealed class VehicleFuelHistoryForm : Form
             summaryLabel.Text = $"Vehicle: {result.PlateNo}    Expected km/L: {result.ExpectedKmPerLiter:0.##}    Average km/L: {result.Rows.Where(row => row.KmPerLiter.HasValue).Select(row => row.KmPerLiter!.Value).DefaultIfEmpty().Average():0.##}";
             UpdateChart(result);
         }
-        catch (Exception ex) { Ui.Error("Fuel history could not be loaded.\n" + ex.Message, "Fuel History"); }
+        catch (Exception ex) { Ui.Error("Fuel history could not be loaded.\n" + ExceptionHelper.ToFriendlyMessage(ex), "Fuel History"); }
     }
 
     private void UpdateChart(FuelHistoryResult result)

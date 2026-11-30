@@ -208,7 +208,7 @@ public sealed class ShipmentsControl : UserControl
         }
         catch (Exception ex)
         {
-            Ui.Error("Shipment filters could not be loaded.\n" + ex.Message, "Shipment Error");
+            Ui.Error("Shipment filters could not be loaded.\n" + ExceptionHelper.ToFriendlyMessage(ex), "Shipment Error");
         }
         finally
         {
@@ -242,7 +242,7 @@ public sealed class ShipmentsControl : UserControl
         }
         catch (Exception ex)
         {
-            Ui.Error("Shipments could not be loaded.\n" + ex.Message, "Shipment Error");
+            Ui.Error("Shipments could not be loaded.\n" + ExceptionHelper.ToFriendlyMessage(ex), "Shipment Error");
         }
         finally
         {

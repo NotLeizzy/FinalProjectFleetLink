@@ -160,7 +160,7 @@ public sealed class DispatcherDashboardControl : UserControl
         }
         catch (Exception ex)
         {
-            Ui.Error("Dashboard filters could not be loaded.\n" + ex.Message, "Dashboard Error");
+            Ui.Error("Dashboard filters could not be loaded.\n" + ExceptionHelper.ToFriendlyMessage(ex), "Dashboard Error");
         }
         finally
         {
@@ -185,7 +185,7 @@ public sealed class DispatcherDashboardControl : UserControl
         }
         catch (Exception ex)
         {
-            Ui.Error("Dispatcher dashboard data could not be loaded.\n" + ex.Message, "Dashboard Error");
+            Ui.Error("Dispatcher dashboard data could not be loaded.\n" + ExceptionHelper.ToFriendlyMessage(ex), "Dashboard Error");
         }
         finally
         {

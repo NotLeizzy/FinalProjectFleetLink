@@ -141,7 +141,7 @@ public sealed class TripForm : Form
                 driverComboBox.SelectedItem = drivers.FirstOrDefault(item => item.FullName == existing.DriverName);
             }
         }
-        catch (Exception ex) { Ui.Error("Trip options could not be loaded.\n" + ex.Message, "Trip Error"); DialogResult = DialogResult.Cancel; }
+        catch (Exception ex) { Ui.Error("Trip options could not be loaded.\n" + ExceptionHelper.ToFriendlyMessage(ex), "Trip Error"); DialogResult = DialogResult.Cancel; }
     }
 
     private int GetExistingBranchId() => existing is not null && originBranchComboBox.DataSource is IEnumerable<BranchLookupItem> branches
@@ -180,8 +180,8 @@ public sealed class TripForm : Form
             if (!result.Success) { Ui.Warn(result.ErrorMessage, "Trip Error"); return; }
             DialogResult = DialogResult.OK;
         }
-        catch (ArgumentException ex) { Ui.Warn(ex.Message, "Validation Error"); }
-        catch (Exception ex) { Ui.Error("The trip could not be saved.\n" + ex.Message, "Trip Error"); }
+        catch (ArgumentException ex) { Ui.Warn(ExceptionHelper.ToFriendlyMessage(ex), "Validation Error"); }
+        catch (Exception ex) { Ui.Error("The trip could not be saved.\n" + ExceptionHelper.ToFriendlyMessage(ex), "Trip Error"); }
         finally { saveButton.Enabled = true; }
     }
 

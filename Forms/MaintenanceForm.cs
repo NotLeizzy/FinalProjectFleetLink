@@ -161,7 +161,7 @@ public sealed class MaintenanceForm : Form
         }
         catch (Exception ex)
         {
-            Ui.Error("Maintenance vehicles could not be loaded.\n" + ex.Message, "Maintenance");
+            Ui.Error("Maintenance vehicles could not be loaded.\n" + ExceptionHelper.ToFriendlyMessage(ex), "Maintenance");
             saveButton.Enabled = false;
         }
     }
@@ -204,11 +204,11 @@ public sealed class MaintenanceForm : Form
         }
         catch (ArgumentException ex)
         {
-            Ui.Warn(ex.Message, "Maintenance");
+            Ui.Warn(ExceptionHelper.ToFriendlyMessage(ex), "Maintenance");
         }
         catch (Exception ex)
         {
-            Ui.Error("Maintenance could not be saved.\n" + ex.Message, "Maintenance");
+            Ui.Error("Maintenance could not be saved.\n" + ExceptionHelper.ToFriendlyMessage(ex), "Maintenance");
         }
     }
 }

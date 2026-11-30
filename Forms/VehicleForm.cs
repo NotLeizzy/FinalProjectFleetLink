@@ -203,7 +203,7 @@ public sealed class VehicleForm : Form
         }
         catch (Exception ex)
         {
-            Ui.Error("Branches could not be loaded.\n" + ex.Message, "Load Error");
+            Ui.Error("Branches could not be loaded.\n" + ExceptionHelper.ToFriendlyMessage(ex), "Load Error");
         }
     }
 
@@ -247,15 +247,15 @@ public sealed class VehicleForm : Form
         }
         catch (ArgumentException ex)
         {
-            Ui.Warn(ex.Message, "Validation Error");
+            Ui.Warn(ExceptionHelper.ToFriendlyMessage(ex), "Validation Error");
         }
         catch (UnauthorizedAccessException ex)
         {
-            Ui.Warn(ex.Message, "Access Denied");
+            Ui.Warn(ExceptionHelper.ToFriendlyMessage(ex), "Access Denied");
         }
         catch (Exception ex)
         {
-            Ui.Error("The vehicle could not be saved.\n" + ex.Message, "Save Error");
+            Ui.Error("The vehicle could not be saved.\n" + ExceptionHelper.ToFriendlyMessage(ex), "Save Error");
         }
         finally
         {

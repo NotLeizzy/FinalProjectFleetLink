@@ -166,7 +166,7 @@ public sealed class FuelDashboardControl : UserControl
         catch (Exception ex)
         {
             loading = false;
-            Ui.Error("Fuel dashboard could not be loaded.\n" + ex.Message, "Fuel Dashboard");
+            Ui.Error("Fuel dashboard could not be loaded.\n" + ExceptionHelper.ToFriendlyMessage(ex), "Fuel Dashboard");
         }
     }
 
@@ -188,7 +188,7 @@ public sealed class FuelDashboardControl : UserControl
         }
         catch (Exception ex)
         {
-            Ui.Error("Fuel dashboard could not be loaded.\n" + ex.Message, "Fuel Dashboard");
+            Ui.Error("Fuel dashboard could not be loaded.\n" + ExceptionHelper.ToFriendlyMessage(ex), "Fuel Dashboard");
         }
         finally
         {

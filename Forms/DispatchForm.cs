@@ -136,7 +136,7 @@ public sealed class DispatchForm : Form
         }
         catch (Exception ex)
         {
-            summaryLabel.Text = ex.Message;
+            summaryLabel.Text = ExceptionHelper.ToFriendlyMessage(ex);
             summaryLabel.ForeColor = AppTheme.ErrorText;
         }
         finally
@@ -164,7 +164,7 @@ public sealed class DispatchForm : Form
         }
         catch (Exception ex)
         {
-            Ui.Error("The trip could not be dispatched.\n" + ex.Message, "Dispatch");
+            Ui.Error("The trip could not be dispatched.\n" + ExceptionHelper.ToFriendlyMessage(ex), "Dispatch");
         }
         finally
         {

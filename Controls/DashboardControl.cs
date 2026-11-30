@@ -172,7 +172,7 @@ public sealed class DashboardControl : UserControl
         }
         catch (Exception ex)
         {
-            Ui.Error("Dashboard filters could not be loaded.\n" + ex.Message, "Dashboard Error");
+            Ui.Error("Dashboard filters could not be loaded.\n" + ExceptionHelper.ToFriendlyMessage(ex), "Dashboard Error");
         }
         finally
         {
@@ -214,7 +214,7 @@ public sealed class DashboardControl : UserControl
         }
         catch (Exception ex)
         {
-            Ui.Error("Dashboard data could not be loaded.\n" + ex.Message, "Dashboard Error");
+            Ui.Error("Dashboard data could not be loaded.\n" + ExceptionHelper.ToFriendlyMessage(ex), "Dashboard Error");
         }
         finally
         {

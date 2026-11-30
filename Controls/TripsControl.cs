@@ -181,7 +181,7 @@ public sealed class TripsControl : UserControl
             vehicleComboBox.ValueMember = nameof(VehicleOption.VehicleId);
             await LoadTripsAsync();
         }
-        catch (Exception ex) { Ui.Error("Trip filters could not be loaded.\n" + ex.Message, "Trip Error"); }
+        catch (Exception ex) { Ui.Error("Trip filters could not be loaded.\n" + ExceptionHelper.ToFriendlyMessage(ex), "Trip Error"); }
         finally { loading = false; }
     }
 
@@ -194,7 +194,7 @@ public sealed class TripsControl : UserControl
             : null;
         applyButton.Enabled = false;
         try { var rows = await service.GetTripsAsync(status, fromPicker.Value.Date, toPicker.Value.Date, vehicle.VehicleId, branch.BranchId, completedCancelledCheckBox.Checked); grid.DataSource = rows.Select(row => new TripDisplayRow(row)).ToList(); await LoadSelectedDetailsAsync(); }
-        catch (Exception ex) { Ui.Error("Trips could not be loaded.\n" + ex.Message, "Trip Error"); }
+        catch (Exception ex) { Ui.Error("Trips could not be loaded.\n" + ExceptionHelper.ToFriendlyMessage(ex), "Trip Error"); }
         finally { applyButton.Enabled = true; }
     }
 
@@ -234,7 +234,7 @@ public sealed class TripsControl : UserControl
         }
         catch (Exception ex)
         {
-            detailsBox.Text = "Trip details could not be loaded.\r\n" + ex.Message;
+            detailsBox.Text = "Trip details could not be loaded.\r\n" + ExceptionHelper.ToFriendlyMessage(ex);
             updateStatusButton.Enabled = false;
         }
     }

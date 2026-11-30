@@ -150,7 +150,7 @@ public sealed class MaintenanceDashboardControl : UserControl
         }
         catch (Exception ex)
         {
-            Ui.Error("Maintenance dashboard could not be loaded.\n" + ex.Message, "Maintenance Dashboard");
+            Ui.Error("Maintenance dashboard could not be loaded.\n" + ExceptionHelper.ToFriendlyMessage(ex), "Maintenance Dashboard");
         }
         finally
         {

@@ -143,15 +143,15 @@ public sealed class BranchForm : Form
         }
         catch (ArgumentException ex)
         {
-            Ui.Warn(ex.Message, "Validation Error");
+            Ui.Warn(ExceptionHelper.ToFriendlyMessage(ex), "Validation Error");
         }
         catch (UnauthorizedAccessException ex)
         {
-            Ui.Warn(ex.Message, "Access Denied");
+            Ui.Warn(ExceptionHelper.ToFriendlyMessage(ex), "Access Denied");
         }
         catch (Exception ex)
         {
-            Ui.Error("The branch could not be saved.\n" + ex.Message, "Save Error");
+            Ui.Error("The branch could not be saved.\n" + ExceptionHelper.ToFriendlyMessage(ex), "Save Error");
         }
         finally
         {

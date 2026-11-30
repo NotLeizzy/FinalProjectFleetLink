@@ -189,7 +189,7 @@ public sealed class BranchesControl : UserControl
         }
         catch (Exception ex)
         {
-            Ui.Error("Branches could not be loaded.\n" + ex.Message, "Load Error");
+            Ui.Error("Branches could not be loaded.\n" + ExceptionHelper.ToFriendlyMessage(ex), "Load Error");
         }
     }
 
@@ -304,7 +304,7 @@ public sealed class BranchesControl : UserControl
         }
         catch (Exception ex)
         {
-            Ui.Error("The branch status could not be changed.\n" + ex.Message, "Branch Action Error");
+            Ui.Error("The branch status could not be changed.\n" + ExceptionHelper.ToFriendlyMessage(ex), "Branch Action Error");
         }
     }
 

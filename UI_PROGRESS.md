@@ -26,3 +26,7 @@
 | VD 2 | Vehicles | VD vehicles done | Done | 2026-12-01 |
 | VD 3 | Drivers | VD drivers done | Done | 2026-12-01 |
 | VD 4 | Verification | VD done | Done | 2026-12-01 |
+| FIX A1 | Login | FIX step A1 done: Removed "Password Change Required" popup from NewLoginForm.cs and LoginForm.cs; Administrator login goes straight to Dashboard. | Done | 2026-12-01 |
+| FIX A2b | Maintenance | FIX step A2b done: Populated MaintenanceControl branch filter via BranchFilterService (defaulting branch users to their own BranchId), hid Add/Edit/Cancel/Start/Record buttons for FleetManager (kept for MaintenanceOfficer), and added inline error banner. | Done | 2026-12-01 |
+| FIX A3a | Functional Audit | FIX step A3a done: Audited all 5 roles, screens, and services; saved full report to Design/FUNCTION_AUDIT.md. | Done | 2026-12-01 |
+| FIX A4 | Error Handling | FIX step A4 done: Added global exception handlers and file logging in Program.cs, created Helpers/ExceptionHelper.cs for friendly SQL/EF messages, and updated 30 Controls/Forms to use it. | Done | 2026-12-01 |

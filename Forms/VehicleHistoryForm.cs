@@ -101,7 +101,7 @@ public sealed class VehicleHistoryForm : Form
         }
         catch (Exception ex)
         {
-            Ui.Error("Vehicle history could not be loaded.\n" + ex.Message, "Maintenance");
+            Ui.Error("Vehicle history could not be loaded.\n" + ExceptionHelper.ToFriendlyMessage(ex), "Maintenance");
         }
     }
 

@@ -248,7 +248,7 @@ public sealed class FuelMonitorControl : UserControl
             branchComboBox.DataSource = branches.ToList(); branchComboBox.DisplayMember = nameof(BranchFilterOption.DisplayName); branchComboBox.ValueMember = nameof(BranchFilterOption.BranchId);
             await LoadVehiclesAndDataAsync();
         }
-        catch (Exception ex) { Ui.Error("Fuel monitor filters could not be loaded.\n" + ex.Message, "Fuel Monitor Error"); }
+        catch (Exception ex) { Ui.Error("Fuel monitor filters could not be loaded.\n" + ExceptionHelper.ToFriendlyMessage(ex), "Fuel Monitor Error"); }
         finally { loading = false; }
     }
 
@@ -282,7 +282,7 @@ public sealed class FuelMonitorControl : UserControl
             summaryLabel.Text = $"Total liters: {result.Summary.TotalLiters:N2}    Total cost: ₱{result.Summary.TotalCost:N2}    Average Km/L: {result.Summary.AverageKmPerLiter:0.##}    Abnormal: {result.Summary.AbnormalCount}";
             UpdateButtons();
         }
-        catch (Exception ex) { Ui.Error("Fuel data could not be loaded.\n" + ex.Message, "Fuel Monitor Error"); }
+        catch (Exception ex) { Ui.Error("Fuel data could not be loaded.\n" + ExceptionHelper.ToFriendlyMessage(ex), "Fuel Monitor Error"); }
         finally { applyButton.Enabled = true; }
     }
 

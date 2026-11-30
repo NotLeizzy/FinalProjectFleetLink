@@ -135,7 +135,7 @@ public sealed class AssignmentForm : Form
         }
         catch (Exception ex)
         {
-            Ui.Error("Assignment options could not be loaded.\n" + ex.Message, "Assignment Error");
+            Ui.Error("Assignment options could not be loaded.\n" + ExceptionHelper.ToFriendlyMessage(ex), "Assignment Error");
             DialogResult = DialogResult.Cancel;
         }
     }
@@ -221,15 +221,15 @@ public sealed class AssignmentForm : Form
         }
         catch (ArgumentException ex)
         {
-            Ui.Warn(ex.Message, "Validation Error");
+            Ui.Warn(ExceptionHelper.ToFriendlyMessage(ex), "Validation Error");
         }
         catch (InvalidOperationException ex)
         {
-            Ui.Warn(ex.Message, "Assignment Error");
+            Ui.Warn(ExceptionHelper.ToFriendlyMessage(ex), "Assignment Error");
         }
         catch (Exception ex)
         {
-            Ui.Error("The assignment could not be saved.\n" + ex.Message, "Assignment Error");
+            Ui.Error("The assignment could not be saved.\n" + ExceptionHelper.ToFriendlyMessage(ex), "Assignment Error");
         }
         finally
         {

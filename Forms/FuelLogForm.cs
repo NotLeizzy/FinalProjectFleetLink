@@ -191,7 +191,7 @@ public sealed class FuelLogForm : Form
         catch (Exception ex)
         {
             loading = false;
-            Ui.Error("Fuel vehicles could not be loaded.\n" + ex.Message, "Fuel");
+            Ui.Error("Fuel vehicles could not be loaded.\n" + ExceptionHelper.ToFriendlyMessage(ex), "Fuel");
         }
     }
 
@@ -210,7 +210,7 @@ public sealed class FuelLogForm : Form
             tripComboBox.DisplayMember = nameof(TripChoice.DisplayName);
             if (existing?.TripId is int tripId) tripComboBox.SelectedItem = choices.FirstOrDefault(choice => choice.TripId == tripId);
         }
-        catch (Exception ex) { Ui.Error("Trips could not be loaded.\n" + ex.Message, "Fuel"); }
+        catch (Exception ex) { Ui.Error("Trips could not be loaded.\n" + ExceptionHelper.ToFriendlyMessage(ex), "Fuel"); }
         await UpdatePreviousAsync(vehicle.VehicleId);
     }
 
@@ -228,7 +228,7 @@ public sealed class FuelLogForm : Form
         {
             previousOdometer = null;
             previousLabel.Text = "Unavailable";
-            Ui.Error("Previous fuel log could not be loaded.\n" + ex.Message, "Fuel");
+            Ui.Error("Previous fuel log could not be loaded.\n" + ExceptionHelper.ToFriendlyMessage(ex), "Fuel");
         }
         UpdateHelpers();
     }
@@ -266,14 +266,14 @@ public sealed class FuelLogForm : Form
         try { result = existing is null
                 ? await service.AddAsync(request)
                 : await service.UpdateAsync(existing.FuelLogId, request); }
-        catch (Exception ex) { Ui.Warn(ex.Message, "Fuel"); return; }
+        catch (Exception ex) { Ui.Warn(ExceptionHelper.ToFriendlyMessage(ex), "Fuel"); return; }
         if (!result.Success && result.Warnings is { Count: > 0 } warnings)
         {
             if (Ui.Confirm(string.Join("\n", warnings) + "\n\nContinue saving?", "Fuel warnings") != DialogResult.Yes) return;
             try { result = existing is null
                     ? await service.AddAsync(request, confirmWarnings: true)
                     : await service.UpdateAsync(existing.FuelLogId, request, confirmWarnings: true); }
-            catch (Exception ex) { Ui.Warn(ex.Message, "Fuel"); return; }
+            catch (Exception ex) { Ui.Warn(ExceptionHelper.ToFriendlyMessage(ex), "Fuel"); return; }
         }
         if (!result.Success) { Ui.Warn(result.ErrorMessage, "Fuel"); return; }
         if (result.IsAbnormal) Ui.Warn($"Abnormal fuel use: {result.KmPerLiter:0.##} km/L vs expected {result.ExpectedKmPerLiter:0.##} km/L", "Abnormal fuel use");

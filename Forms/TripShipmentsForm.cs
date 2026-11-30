@@ -179,7 +179,7 @@ public sealed class TripShipmentsForm : Form
             addButton.Enabled = view.Trip.Status == TripStatus.Scheduled;
             removeButton.Enabled = view.Trip.Status == TripStatus.Scheduled;
         }
-        catch (Exception ex) { Ui.Error("Trip shipments could not be loaded.\n" + ex.Message, "Trip Shipments Error"); }
+        catch (Exception ex) { Ui.Error("Trip shipments could not be loaded.\n" + ExceptionHelper.ToFriendlyMessage(ex), "Trip Shipments Error"); }
         finally { loading = false; }
     }
 

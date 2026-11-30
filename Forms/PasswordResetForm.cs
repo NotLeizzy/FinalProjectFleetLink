@@ -125,7 +125,7 @@ public sealed class PasswordResetForm : Form
         }
         catch (Exception ex)
         {
-            Ui.Warn(ex.Message, "Password Reset Error");
+            Ui.Warn(ExceptionHelper.ToFriendlyMessage(ex), "Password Reset Error");
         }
         finally
         {

@@ -256,7 +256,7 @@ public sealed class ReportsControl : UserControl
         }
         catch (Exception ex)
         {
-            Ui.Error("Report filters could not be loaded.\n" + ex.Message, "Reports Error");
+            Ui.Error("Report filters could not be loaded.\n" + ExceptionHelper.ToFriendlyMessage(ex), "Reports Error");
         }
         finally
         {
@@ -397,7 +397,7 @@ public sealed class ReportsControl : UserControl
         {
             currentReport = null;
             exportButton.Enabled = false;
-            Ui.Error("The report could not be loaded.\n" + ex.Message, "Report Error");
+            Ui.Error("The report could not be loaded.\n" + ExceptionHelper.ToFriendlyMessage(ex), "Report Error");
         }
         finally
         {
@@ -460,7 +460,7 @@ public sealed class ReportsControl : UserControl
         }
         catch (Exception ex)
         {
-            Ui.Error("The report could not be exported.\n" + ex.Message, "Export Error");
+            Ui.Error("The report could not be exported.\n" + ExceptionHelper.ToFriendlyMessage(ex), "Export Error");
         }
     }
 
