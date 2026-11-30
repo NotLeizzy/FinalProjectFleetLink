@@ -2,6 +2,7 @@ using FinalProjectFleetLink.Forms;
 using FinalProjectFleetLink.Helpers;
 using FinalProjectFleetLink.Models;
 using FinalProjectFleetLink.Services;
+using FinalProjectFleetLink.UI;
 
 namespace FinalProjectFleetLink.Controls;
 
@@ -28,29 +29,139 @@ public sealed class MaintenanceControl : UserControl
     public MaintenanceControl()
     {
         Dock = DockStyle.Fill;
-        BackColor = UiStyles.ContentBackground;
+        BackColor = AppTheme.PageBackground;
+        DoubleBuffered = true;
         InitializeControls();
         Load += async (_, _) => await LoadAsync();
     }
 
     private void InitializeControls()
     {
-        var title = new Label { Text = "Maintenance", Dock = DockStyle.Top, Height = 36, Font = new Font(UiStyles.DefaultFont, FontStyle.Bold), ForeColor = UiStyles.Text };
-        var filters = new Panel { Dock = DockStyle.Top, Height = 130 };
-        AddLabel(filters, "Search plate", 0, 7); searchTextBox.Location = new Point(85, 2); searchTextBox.Width = 130; filters.Controls.Add(searchTextBox);
-        AddLabel(filters, "Type", 235, 7); ConfigureEnumFilter(typeComboBox, 270, 2, CreateAll<MaintenanceType>()); filters.Controls.Add(typeComboBox);
-        AddLabel(filters, "Status", 440, 7); ConfigureEnumFilter(statusComboBox, 490, 2, CreateAll<MaintenanceStatus>()); filters.Controls.Add(statusComboBox);
-        AddLabel(filters, "Branch", 670, 7); branchComboBox.DropDownStyle = ComboBoxStyle.DropDownList; branchComboBox.Width = 150; branchComboBox.Location = new Point(720, 2); filters.Controls.Add(branchComboBox);
-        AddLabel(filters, "From", 0, 43); ConfigureDate(fromPicker, new Point(40, 38), DateTime.Today.AddMonths(-1)); filters.Controls.Add(fromPicker);
-        AddLabel(filters, "To", 155, 43); ConfigureDate(toPicker, new Point(180, 38), DateTime.Today); filters.Controls.Add(toPicker);
-        dueOnlyCheckBox.Text = "Overdue / due soon only"; dueOnlyCheckBox.AutoSize = true; dueOnlyCheckBox.Location = new Point(320, 42); filters.Controls.Add(dueOnlyCheckBox);
-        showClosedCheckBox.Text = "Show completed and cancelled"; showClosedCheckBox.AutoSize = true; showClosedCheckBox.Location = new Point(505, 42); filters.Controls.Add(showClosedCheckBox);
-        var apply = new Button { Text = "Apply", Width = 85, Height = 30, Location = new Point(0, 78) }; apply.Click += async (_, _) => await LoadAsync(); filters.Controls.Add(apply);
-        var schedule = new Button(); ConfigureButton(schedule, "Schedule", 100, 78, 95); editButton.Text = "Edit"; ConfigureButton(editButton, "Edit", 205, 78, 85); ConfigureButton(cancelButton, "Cancel", 300, 78, 85); ConfigureButton(startButton, "Start Work", 395, 78, 105); ConfigureButton(recordButton, "Record Service", 505, 78, 120); ConfigureButton(historyButton, "Vehicle History", 635, 78, 120);
-        schedule.Click += Schedule_Click; editButton.Click += Edit_Click; cancelButton.Click += Cancel_Click; startButton.Click += Start_Click; recordButton.Click += Record_Click; historyButton.Click += History_Click;
+        var headerPanel = new Panel
+        {
+            Dock = DockStyle.Top,
+            Height = 62,
+            BackColor = Color.Transparent
+        };
+        var title = new Label
+        {
+            Text = "Maintenance",
+            Dock = DockStyle.Top,
+            Height = 32,
+            Font = AppTheme.TitleFont,
+            ForeColor = AppTheme.TextPrimary,
+            BackColor = Color.Transparent
+        };
+        var subtitle = new Label
+        {
+            Text = "Schedule preventive services, track workshop progress, and record completions.",
+            Dock = DockStyle.Top,
+            Height = 22,
+            Font = AppTheme.BodySmall,
+            ForeColor = AppTheme.TextSecondary,
+            BackColor = Color.Transparent
+        };
+        headerPanel.Controls.Add(subtitle);
+        headerPanel.Controls.Add(title);
+
+        var filterCard = new RoundedCard
+        {
+            Dock = DockStyle.Top,
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            CardColor = Color.White,
+            BorderColor = AppTheme.BorderDefault,
+            BorderWidth = 1f,
+            BorderRadius = AppTheme.RadiusLarge,
+            Padding = new Padding(AppTheme.SpacingLG, AppTheme.SpacingMD, AppTheme.SpacingLG, AppTheme.SpacingMD)
+        };
+
+        var filters = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Top,
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            WrapContents = true,
+            BackColor = Color.Transparent,
+            Margin = new Padding(0)
+        };
+
+        AddLabel(filters, "Search plate");
+        searchTextBox.Width = 140;
+        searchTextBox.PlaceholderText = "Plate number";
+        searchTextBox.Margin = new Padding(0, 4, AppTheme.SpacingMD, 6);
+        filters.Controls.Add(searchTextBox);
+
+        AddLabel(filters, "Type");
+        ConfigureEnumFilter(typeComboBox, CreateAll<MaintenanceType>());
+        filters.Controls.Add(typeComboBox);
+
+        AddLabel(filters, "Status");
+        ConfigureEnumFilter(statusComboBox, CreateAll<MaintenanceStatus>());
+        filters.Controls.Add(statusComboBox);
+
+        AddLabel(filters, "Branch");
+        branchComboBox.DropDownStyle = ComboBoxStyle.DropDownList;
+        branchComboBox.Width = 150;
+        branchComboBox.Margin = new Padding(0, 4, AppTheme.SpacingMD, 6);
+        filters.Controls.Add(branchComboBox);
+
+        AddLabel(filters, "From");
+        ConfigureDate(fromPicker, DateTime.Today.AddMonths(-1));
+        filters.Controls.Add(fromPicker);
+
+        AddLabel(filters, "To");
+        ConfigureDate(toPicker, DateTime.Today);
+        filters.Controls.Add(toPicker);
+
+        dueOnlyCheckBox.Text = "Overdue / due soon only";
+        dueOnlyCheckBox.AutoSize = true;
+        dueOnlyCheckBox.Margin = new Padding(0, 8, AppTheme.SpacingMD, 6);
+        filters.Controls.Add(dueOnlyCheckBox);
+
+        showClosedCheckBox.Text = "Show completed and cancelled";
+        showClosedCheckBox.AutoSize = true;
+        showClosedCheckBox.Margin = new Padding(0, 8, AppTheme.SpacingMD, 6);
+        filters.Controls.Add(showClosedCheckBox);
+
+        var apply = new Button { Text = "Apply", Width = 88, Height = 32, Margin = new Padding(0, 2, AppTheme.SpacingSM, 2) };
+        apply.Click += async (_, _) => await LoadAsync();
+        filters.Controls.Add(apply);
+
+        var schedule = new Button();
+        ConfigureButton(schedule, $"{Icons.Add} Schedule", 110, isPrimary: true);
+        ConfigureButton(editButton, $"{Icons.Edit} Edit", 92);
+        ConfigureButton(cancelButton, "Cancel", 88);
+        ConfigureButton(startButton, "Start Work", 108);
+        ConfigureButton(recordButton, $"{Icons.Check} Record Service", 136);
+        ConfigureButton(historyButton, $"{Icons.Reports} Vehicle History", 136);
+        schedule.Click += Schedule_Click;
+        editButton.Click += Edit_Click;
+        cancelButton.Click += Cancel_Click;
+        startButton.Click += Start_Click;
+        recordButton.Click += Record_Click;
+        historyButton.Click += History_Click;
         filters.Controls.AddRange([schedule, editButton, cancelButton, startButton, recordButton, historyButton]);
+        filterCard.Controls.Add(filters);
+
+        var spacer = new Panel { Dock = DockStyle.Top, Height = AppTheme.SpacingMD, BackColor = Color.Transparent };
+
         ConfigureGrid();
-        Controls.Add(grid); Controls.Add(filters); Controls.Add(title);
+        var gridCard = new RoundedCard
+        {
+            Dock = DockStyle.Fill,
+            CardColor = Color.White,
+            BorderColor = AppTheme.BorderDefault,
+            BorderWidth = 1f,
+            BorderRadius = AppTheme.RadiusLarge,
+            Padding = new Padding(AppTheme.SpacingLG)
+        };
+        gridCard.Controls.Add(grid);
+
+        Controls.Add(gridCard);
+        Controls.Add(spacer);
+        Controls.Add(filterCard);
+        Controls.Add(headerPanel);
         searchTextBox.TextChanged += async (_, _) => { if (!loading) await LoadAsync(); };
         grid.SelectionChanged += (_, _) => UpdateButtons();
     }
@@ -68,7 +179,7 @@ public sealed class MaintenanceControl : UserControl
             grid.DataSource = rows.ToList();
             UpdateButtons();
         }
-        catch (Exception ex) { MessageBox.Show("Maintenance could not be loaded.\n" + ex.Message, "Maintenance", MessageBoxButtons.OK, MessageBoxIcon.Error); }
+        catch (Exception ex) { Ui.Error("Maintenance could not be loaded.\n" + ex.Message, "Maintenance"); }
         finally { loading = false; }
     }
 
@@ -79,7 +190,7 @@ public sealed class MaintenanceControl : UserControl
         if (Selected() is not { Status: MaintenanceStatus.Scheduled or MaintenanceStatus.InProgress } item) return;
         var reason = Prompt("Cancellation reason", "Enter the cancellation reason:");
         if (string.IsNullOrWhiteSpace(reason)) return;
-        if (MessageBox.Show("Cancel this maintenance record?", "Confirm cancellation", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) return;
+        if (Ui.Confirm("Cancel this maintenance record?", "Confirm cancellation") != DialogResult.Yes) return;
         var result = await service.CancelAsync(item.MaintenanceId, reason); ShowResult(result); if (result.Success) await LoadAsync();
     }
     private async void Start_Click(object? sender, EventArgs e)
@@ -88,14 +199,14 @@ public sealed class MaintenanceControl : UserControl
         var result = await workService.StartWorkAsync(item.MaintenanceId);
         if (!result.Success)
         {
-            MessageBox.Show(result.ErrorMessage, "Maintenance", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            Ui.Warn(result.ErrorMessage, "Maintenance");
             return;
         }
         if (result.ScheduledTripsWarning is { Count: > 0 } trips)
         {
             var message = $"This vehicle has Scheduled trips in the next {MaintenanceDueSettings.DueSoonDays} days. Tell the Dispatcher:\n\n"
                 + string.Join("\n", trips.Select(trip => $"Trip {trip.TripId}: {trip.PlannedDeparture:yyyy-MM-dd HH:mm} - {trip.PlannedArrival:yyyy-MM-dd HH:mm}, {trip.Origin} to {trip.Destination}"));
-            MessageBox.Show(message, "Scheduled trips warning", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            Ui.Warn(message, "Scheduled trips warning");
         }
         await LoadAsync();
     }
@@ -111,7 +222,7 @@ public sealed class MaintenanceControl : UserControl
             return;
         }
         if (item.MaintenanceType == MaintenanceType.Preventive
-            && MessageBox.Show("Schedule the next preventive service?", "Preventive maintenance", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
+            && Ui.Confirm("Schedule the next preventive service?", "Preventive maintenance") == DialogResult.Yes)
         {
             var completedDate = form.Request.CompletedDate;
             var odometer = form.Request.OdometerAtService;
@@ -150,22 +261,56 @@ public sealed class MaintenanceControl : UserControl
 
     private void ConfigureGrid()
     {
-        grid.Dock = DockStyle.Fill; grid.ReadOnly = true; grid.AllowUserToAddRows = false; grid.AllowUserToDeleteRows = false; grid.SelectionMode = DataGridViewSelectionMode.FullRowSelect; grid.MultiSelect = false; grid.RowHeadersVisible = false; grid.AutoGenerateColumns = false; grid.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill; grid.BackgroundColor = Color.White;
+        grid.Dock = DockStyle.Fill; grid.ReadOnly = true; grid.AllowUserToAddRows = false; grid.AllowUserToDeleteRows = false; grid.SelectionMode = DataGridViewSelectionMode.FullRowSelect; grid.MultiSelect = false; grid.RowHeadersVisible = false; grid.AutoGenerateColumns = false; grid.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill; grid.BackgroundColor = Color.White; grid.BorderStyle = BorderStyle.None;
         AddColumn(nameof(MaintenanceListItem.PlateNo), "Vehicle"); AddColumn(nameof(MaintenanceListItem.MaintenanceType), "Type"); AddColumn(nameof(MaintenanceListItem.ScheduledDate), "Scheduled Date"); AddColumn(nameof(MaintenanceListItem.DueOdometer), "Due Odometer"); AddColumn(nameof(MaintenanceListItem.CurrentOdometer), "Current Odometer"); AddColumn(nameof(MaintenanceListItem.Status), "Status"); AddColumn(nameof(MaintenanceListItem.DueState), "Due state"); AddColumn(nameof(MaintenanceListItem.CompletedDate), "Completed Date"); AddColumn(nameof(MaintenanceListItem.Cost), "Cost"); AddColumn(nameof(MaintenanceListItem.BranchName), "Branch");
         grid.CellFormatting += (_, e) => { if (e.RowIndex >= 0 && grid.Rows[e.RowIndex].DataBoundItem is MaintenanceListItem item) e.CellStyle.BackColor = MaintenanceDueHelper.GetRowColor(item.DueState); };
     }
     private void AddColumn(string property, string header) => grid.Columns.Add(new DataGridViewTextBoxColumn { Name = property, HeaderText = header, DataPropertyName = property });
-    private static void AddLabel(Control parent, string text, int left, int top) => parent.Controls.Add(new Label { Text = text, AutoSize = true, Location = new Point(left, top) });
-    private static void ConfigureEnumFilter<T>(ComboBox combo, int left, int top, List<EnumOption<T>> options) where T : struct, Enum { combo.DropDownStyle = ComboBoxStyle.DropDownList; combo.Width = 145; combo.Location = new Point(left, top); combo.DataSource = options; combo.DisplayMember = nameof(EnumOption<T>.DisplayName); }
+    private static void AddLabel(Control parent, string text) => parent.Controls.Add(new Label { Text = text, AutoSize = true, ForeColor = AppTheme.TextSecondary, BackColor = Color.Transparent, Margin = new Padding(0, 8, 4, 6) });
+    private static void ConfigureEnumFilter<T>(ComboBox combo, List<EnumOption<T>> options) where T : struct, Enum { combo.DropDownStyle = ComboBoxStyle.DropDownList; combo.Width = 145; combo.Margin = new Padding(0, 4, AppTheme.SpacingMD, 6); combo.DataSource = options; combo.DisplayMember = nameof(EnumOption<T>.DisplayName); }
     private static List<EnumOption<T>> CreateAll<T>() where T : struct, Enum => [new(default, "All"), .. Enum.GetValues<T>().Select(value => new EnumOption<T>(value, EnumDisplay.ToDisplayName(value)))];
-    private static void ConfigureDate(DateTimePicker picker, Point point, DateTime value) { picker.Format = DateTimePickerFormat.Short; picker.Location = point; picker.Width = 105; picker.Value = value; }
-    private static void ConfigureButton(Button button, string text, int left, int top, int width) { button.Text = text; button.Location = new Point(left, top); button.Width = width; button.Height = 30; button.BackColor = UiStyles.SidebarActive; button.ForeColor = Color.White; button.FlatStyle = FlatStyle.Flat; button.FlatAppearance.BorderSize = 0; }
-    private static void ShowResult(MaintenanceActionResult result) { if (!result.Success) MessageBox.Show(result.ErrorMessage, "Maintenance", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
-    private static void ShowResult(RecordServiceResult result) { if (!result.Success) MessageBox.Show(result.ErrorMessage, "Maintenance", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
+    private static void ConfigureDate(DateTimePicker picker, DateTime value) { picker.Format = DateTimePickerFormat.Short; picker.Width = 110; picker.Margin = new Padding(0, 4, AppTheme.SpacingMD, 6); picker.Value = value; }
+    private static void ConfigureButton(Button button, string text, int width, bool isPrimary = false) { button.Text = text; button.Width = width; button.Height = 32; button.Margin = new Padding(0, 2, AppTheme.SpacingSM, 2); if (isPrimary) button.Tag = "primary"; }
+    private static void ShowResult(MaintenanceActionResult result) { if (!result.Success) Ui.Warn(result.ErrorMessage, "Maintenance"); }
+    private static void ShowResult(RecordServiceResult result) { if (!result.Success) Ui.Warn(result.ErrorMessage, "Maintenance"); }
     private static string? Prompt(string title, string label)
     {
-        using var form = new Form { Text = title, ClientSize = new Size(420, 145), StartPosition = FormStartPosition.CenterParent, FormBorderStyle = FormBorderStyle.FixedDialog, MaximizeBox = false, MinimizeBox = false, Font = UiStyles.DefaultFont };
-        var text = new TextBox { Multiline = true, MaxLength = 500, Location = new Point(12, 35), Width = 390, Height = 55 }; form.Controls.Add(new Label { Text = label, AutoSize = true, Location = new Point(12, 10) }); form.Controls.Add(text); var ok = new Button { Text = "OK", DialogResult = DialogResult.OK, Location = new Point(230, 105), Width = 80 }; var cancel = new Button { Text = "Cancel", DialogResult = DialogResult.Cancel, Location = new Point(320, 105), Width = 80 }; form.Controls.Add(ok); form.Controls.Add(cancel); form.AcceptButton = ok; form.CancelButton = cancel; return form.ShowDialog() == DialogResult.OK ? text.Text : null;
+        using var form = new Form
+        {
+            Text = title,
+            ClientSize = new Size(460, 200),
+            StartPosition = FormStartPosition.CenterParent,
+            FormBorderStyle = FormBorderStyle.FixedDialog,
+            AutoScaleMode = AutoScaleMode.Dpi,
+            MaximizeBox = false,
+            MinimizeBox = false,
+            Font = AppTheme.BodyFont,
+            BackColor = AppTheme.PageBackground,
+            Padding = new Padding(AppTheme.SpacingLG)
+        };
+        var card = new RoundedCard
+        {
+            Dock = DockStyle.Fill,
+            CardColor = Color.White,
+            BorderColor = AppTheme.BorderDefault,
+            BorderWidth = 1f,
+            BorderRadius = AppTheme.RadiusLarge,
+            Padding = new Padding(AppTheme.SpacingLG)
+        };
+        var lbl = new Label { Text = label, Dock = DockStyle.Top, Height = 26, ForeColor = AppTheme.TextSecondary, BackColor = Color.Transparent };
+        var text = new TextBox { Multiline = true, MaxLength = 500, Dock = DockStyle.Fill };
+        var btns = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 42, FlowDirection = FlowDirection.RightToLeft, WrapContents = false, BackColor = Color.Transparent, Padding = new Padding(0, AppTheme.SpacingSM, 0, 0) };
+        var ok = new Button { Text = "OK", Tag = "primary", DialogResult = DialogResult.OK, Width = 88, Height = 32, Margin = new Padding(AppTheme.SpacingSM, 0, 0, 0) };
+        var cancel = new Button { Text = "Cancel", DialogResult = DialogResult.Cancel, Width = 88, Height = 32 };
+        btns.Controls.Add(ok);
+        btns.Controls.Add(cancel);
+        card.Controls.Add(text);
+        card.Controls.Add(btns);
+        card.Controls.Add(lbl);
+        form.Controls.Add(card);
+        form.AcceptButton = ok;
+        form.CancelButton = cancel;
+        ThemeApplier.Apply(form);
+        return form.ShowDialog() == DialogResult.OK ? text.Text : null;
     }
-
 }

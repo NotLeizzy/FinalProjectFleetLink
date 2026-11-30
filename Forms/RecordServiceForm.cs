@@ -1,5 +1,6 @@
 using FinalProjectFleetLink.Helpers;
 using FinalProjectFleetLink.Services;
+using FinalProjectFleetLink.UI;
 
 namespace FinalProjectFleetLink.Forms;
 
@@ -25,31 +26,45 @@ public sealed class RecordServiceForm : Form
         Text = "Record Service";
         StartPosition = FormStartPosition.CenterParent;
         FormBorderStyle = FormBorderStyle.FixedDialog;
+        AutoScaleMode = AutoScaleMode.Dpi;
         MaximizeBox = false;
         MinimizeBox = false;
-        ClientSize = new Size(480, 300);
-        Font = UiStyles.DefaultFont;
+        ClientSize = new Size(540, 380);
+        Font = AppTheme.BodyFont;
+        BackColor = AppTheme.PageBackground;
+        Padding = new Padding(AppTheme.SpacingLG);
         InitializeControls();
     }
 
     private void InitializeControls()
     {
+        var card = new RoundedCard
+        {
+            Dock = DockStyle.Fill,
+            CardColor = Color.White,
+            BorderColor = AppTheme.BorderDefault,
+            BorderWidth = 1f,
+            BorderRadius = AppTheme.RadiusLarge,
+            Padding = new Padding(AppTheme.SpacingXL)
+        };
+
         var title = new Label
         {
             Text = $"Record service - {item.PlateNo}",
             Dock = DockStyle.Top,
-            Height = 38,
-            Font = new Font(UiStyles.DefaultFont, FontStyle.Bold),
-            ForeColor = UiStyles.Text
+            Height = 36,
+            Font = AppTheme.SectionFont,
+            ForeColor = AppTheme.TextPrimary,
+            BackColor = Color.Transparent
         };
         var layout = new TableLayoutPanel
         {
             Dock = DockStyle.Fill,
             ColumnCount = 2,
             RowCount = 5,
-            Padding = new Padding(12)
+            BackColor = Color.Transparent
         };
-        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 190));
+        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 185));
         layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         AddRow(layout, 0, "Completed date", completedDatePicker);
         completedDatePicker.Format = DateTimePickerFormat.Short;
@@ -69,24 +84,47 @@ public sealed class RecordServiceForm : Form
         notesTextBox.ScrollBars = ScrollBars.Vertical;
         notesTextBox.MaxLength = 500;
         notesTextBox.Height = 75;
-        var buttons = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.RightToLeft };
-        var saveButton = new Button { Text = "Save", Width = 95, Height = 34 };
-        var cancelButton = new Button { Text = "Cancel", Width = 95, Height = 34, DialogResult = DialogResult.Cancel };
+
+        layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        var buttons = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Bottom,
+            Height = 42,
+            FlowDirection = FlowDirection.RightToLeft,
+            WrapContents = false,
+            BackColor = Color.Transparent,
+            Padding = new Padding(0, AppTheme.SpacingSM, 0, 0)
+        };
+        var saveButton = new Button { Text = "Save", Tag = "primary", Width = 104, Height = 34, Margin = new Padding(AppTheme.SpacingSM, 0, 0, 0) };
+        var cancelButton = new Button { Text = "Cancel", Width = 104, Height = 34, DialogResult = DialogResult.Cancel };
         saveButton.Click += SaveButton_Click;
-        buttons.Controls.Add(cancelButton);
         buttons.Controls.Add(saveButton);
-        layout.Controls.Add(buttons, 1, 4);
-        Controls.Add(layout);
-        Controls.Add(title);
+        buttons.Controls.Add(cancelButton);
+        layout.Controls.Add(buttons, 0, 4);
+        layout.SetColumnSpan(buttons, 2);
+
+        card.Controls.Add(layout);
+        card.Controls.Add(title);
+        Controls.Add(card);
         AcceptButton = saveButton;
         CancelButton = cancelButton;
+        ThemeApplier.Apply(this);
     }
 
     private static void AddRow(TableLayoutPanel layout, int row, string label, Control control)
     {
-        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, row == 3 ? 90 : 48));
-        layout.Controls.Add(new Label { Text = label, AutoSize = true, Anchor = AnchorStyles.Left, Padding = new Padding(0, 7, 0, 0) }, 0, row);
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, row == 3 ? 90 : 46));
+        layout.Controls.Add(new Label
+        {
+            Text = label,
+            AutoSize = true,
+            Anchor = AnchorStyles.Left,
+            ForeColor = AppTheme.TextSecondary,
+            BackColor = Color.Transparent,
+            Margin = new Padding(0, 7, 0, 0)
+        }, 0, row);
         control.Dock = DockStyle.Fill;
+        control.Margin = new Padding(0, 6, 0, 6);
         layout.Controls.Add(control, 1, row);
     }
 
@@ -94,26 +132,22 @@ public sealed class RecordServiceForm : Form
     {
         if (completedDatePicker.Value.Date > DateTime.Today)
         {
-            MessageBox.Show("Completed date cannot be in the future.", "Record Service", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            Ui.Warn("Completed date cannot be in the future.", "Record Service");
             return;
         }
         if (odometerInput.Value < 0)
         {
-            MessageBox.Show("Odometer at service is required and must be 0 or greater.", "Record Service", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            Ui.Warn("Odometer at service is required and must be 0 or greater.", "Record Service");
             return;
         }
         if (notesTextBox.Text.Length > 500)
         {
-            MessageBox.Show("Notes cannot exceed 500 characters.", "Record Service", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            Ui.Warn("Notes cannot exceed 500 characters.", "Record Service");
             return;
         }
         if (odometerInput.Value < item.CurrentOdometer)
         {
-            var answer = MessageBox.Show(
-                $"The odometer at service is below the vehicle's current odometer ({item.CurrentOdometer:N0}). This record looks back-dated. Continue?",
-                "Confirm back-dated odometer",
-                MessageBoxButtons.YesNo,
-                MessageBoxIcon.Warning);
+            var answer = Ui.Confirm($"The odometer at service is below the vehicle's current odometer ({item.CurrentOdometer:N0}). This record looks back-dated. Continue?", "Confirm back-dated odometer");
             if (answer != DialogResult.Yes)
             {
                 return;

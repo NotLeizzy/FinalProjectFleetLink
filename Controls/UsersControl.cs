@@ -2,6 +2,7 @@ using FinalProjectFleetLink.Forms;
 using FinalProjectFleetLink.Helpers;
 using FinalProjectFleetLink.Models;
 using FinalProjectFleetLink.Services;
+using FinalProjectFleetLink.UI;
 
 namespace FinalProjectFleetLink.Controls;
 
@@ -24,70 +25,149 @@ public sealed class UsersControl : UserControl
     public UsersControl()
     {
         Dock = DockStyle.Fill;
-        BackColor = UiStyles.ContentBackground;
+        BackColor = AppTheme.PageBackground;
+        DoubleBuffered = true;
         InitializeControls();
         Load += UsersControl_Load;
     }
 
     private void InitializeControls()
     {
+        var headerPanel = new Panel
+        {
+            Dock = DockStyle.Top,
+            Height = 62,
+            BackColor = Color.Transparent
+        };
         var title = new Label
         {
             Text = "User Accounts",
             Dock = DockStyle.Top,
-            Height = 36,
-            Font = new Font(UiStyles.DefaultFont, FontStyle.Bold),
-            ForeColor = UiStyles.Text
+            Height = 32,
+            Font = AppTheme.TitleFont,
+            ForeColor = AppTheme.TextPrimary,
+            BackColor = Color.Transparent
         };
-        var filters = new FlowLayoutPanel
+        var subtitle = new Label
+        {
+            Text = "Manage user accounts, role assignments, and branch access.",
+            Dock = DockStyle.Top,
+            Height = 22,
+            Font = AppTheme.BodySmall,
+            ForeColor = AppTheme.TextSecondary,
+            BackColor = Color.Transparent
+        };
+        headerPanel.Controls.Add(subtitle);
+        headerPanel.Controls.Add(title);
+
+        var toolbarCard = new RoundedCard
         {
             Dock = DockStyle.Top,
-            Height = 78,
-            WrapContents = true,
-            AutoScroll = true
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            CardColor = Color.White,
+            BorderColor = AppTheme.BorderDefault,
+            BorderWidth = 1f,
+            BorderRadius = AppTheme.RadiusLarge,
+            Padding = new Padding(AppTheme.SpacingLG, AppTheme.SpacingMD, AppTheme.SpacingLG, AppTheme.SpacingMD),
+            Margin = new Padding(0, 0, 0, AppTheme.SpacingMD)
         };
-        searchTextBox.Width = 180;
+
+        var toolbarLayout = new TableLayoutPanel
+        {
+            Dock = DockStyle.Top,
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            ColumnCount = 2,
+            RowCount = 1,
+            BackColor = Color.Transparent
+        };
+        toolbarLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        toolbarLayout.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+
+        var filters = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            WrapContents = true,
+            BackColor = Color.Transparent,
+            Margin = new Padding(0)
+        };
+        searchTextBox.Width = 190;
         searchTextBox.PlaceholderText = "Search email or name";
+        searchTextBox.Margin = new Padding(0, 4, AppTheme.SpacingMD, 4);
         searchTextBox.TextChanged += async (_, _) => await RefreshAsync();
+
         roleComboBox.Width = 150;
         roleComboBox.DropDownStyle = ComboBoxStyle.DropDownList;
+        roleComboBox.Margin = new Padding(0, 4, AppTheme.SpacingMD, 4);
         roleComboBox.SelectedIndexChanged += async (_, _) => await RefreshAsync();
+
         branchComboBox.Width = 180;
         branchComboBox.DropDownStyle = ComboBoxStyle.DropDownList;
+        branchComboBox.Margin = new Padding(0, 4, AppTheme.SpacingMD, 4);
         branchComboBox.SelectedIndexChanged += async (_, _) => await RefreshAsync();
+
         showInactiveCheckBox.Text = "Show inactive";
         showInactiveCheckBox.AutoSize = true;
+        showInactiveCheckBox.Margin = new Padding(0, 8, 0, 4);
         showInactiveCheckBox.CheckedChanged += async (_, _) => await RefreshAsync();
-        filters.Controls.AddRange([new Label { Text = "Search:", AutoSize = true, Padding = new Padding(0, 7, 0, 0) }, searchTextBox,
-            new Label { Text = "Role:", AutoSize = true, Padding = new Padding(8, 7, 0, 0) }, roleComboBox,
-            new Label { Text = "Branch:", AutoSize = true, Padding = new Padding(8, 7, 0, 0) }, branchComboBox,
-            showInactiveCheckBox]);
 
-        var buttons = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 42 };
-        addButton.Text = "Add";
-        editButton.Text = "Edit";
+        filters.Controls.AddRange([
+            new Label { Text = "Search:", AutoSize = true, ForeColor = AppTheme.TextSecondary, BackColor = Color.Transparent, Margin = new Padding(0, 8, 4, 4) }, searchTextBox,
+            new Label { Text = "Role:", AutoSize = true, ForeColor = AppTheme.TextSecondary, BackColor = Color.Transparent, Margin = new Padding(0, 8, 4, 4) }, roleComboBox,
+            new Label { Text = "Branch:", AutoSize = true, ForeColor = AppTheme.TextSecondary, BackColor = Color.Transparent, Margin = new Padding(0, 8, 4, 4) }, branchComboBox,
+            showInactiveCheckBox
+        ]);
+
+        var buttons = new FlowLayoutPanel
+        {
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            WrapContents = false,
+            BackColor = Color.Transparent,
+            Margin = new Padding(AppTheme.SpacingMD, 2, 0, 2)
+        };
+        addButton.Text = $"{Icons.Add} Add";
+        addButton.Tag = "primary";
+        editButton.Text = $"{Icons.Edit} Edit";
         stateButton.Text = "Deactivate";
         resetButton.Text = "Reset Password";
         foreach (var button in new[] { addButton, editButton, stateButton, resetButton })
         {
-            button.Width = 115;
+            button.Width = button == resetButton ? 130 : 96;
             button.Height = 32;
-            button.FlatStyle = FlatStyle.Flat;
+            button.Margin = new Padding(AppTheme.SpacingSM, 0, 0, 0);
         }
-        addButton.BackColor = UiStyles.SidebarActive;
-        addButton.ForeColor = Color.White;
-        addButton.FlatAppearance.BorderSize = 0;
         addButton.Click += AddButton_Click;
         editButton.Click += EditButton_Click;
         stateButton.Click += StateButton_Click;
         resetButton.Click += ResetButton_Click;
-        buttons.Controls.AddRange([addButton, editButton, stateButton, resetButton]);
+        buttons.Controls.AddRange([editButton, stateButton, resetButton, addButton]);
+
+        toolbarLayout.Controls.Add(filters, 0, 0);
+        toolbarLayout.Controls.Add(buttons, 1, 0);
+        toolbarCard.Controls.Add(toolbarLayout);
+
+        var spacer = new Panel { Dock = DockStyle.Top, Height = AppTheme.SpacingMD, BackColor = Color.Transparent };
 
         ConfigureGrid();
-        Controls.Add(usersGrid);
-        Controls.Add(buttons);
-        Controls.Add(filters);
-        Controls.Add(title);
+        var gridCard = new RoundedCard
+        {
+            Dock = DockStyle.Fill,
+            CardColor = Color.White,
+            BorderColor = AppTheme.BorderDefault,
+            BorderWidth = 1f,
+            BorderRadius = AppTheme.RadiusLarge,
+            Padding = new Padding(AppTheme.SpacingLG)
+        };
+        gridCard.Controls.Add(usersGrid);
+
+        Controls.Add(gridCard);
+        Controls.Add(spacer);
+        Controls.Add(toolbarCard);
+        Controls.Add(headerPanel);
     }
 
     private void ConfigureGrid()
@@ -170,7 +250,7 @@ public sealed class UsersControl : UserControl
         }
         catch (Exception ex)
         {
-            MessageBox.Show("Users could not be loaded.\n" + ex.Message, "Users Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            Ui.Error("Users could not be loaded.\n" + ex.Message, "Users Error");
         }
     }
 
@@ -205,7 +285,7 @@ public sealed class UsersControl : UserControl
         var selected = GetSelectedUser();
         if (selected is null) return;
         var action = selected.IsActive ? "deactivate" : "activate";
-        if (MessageBox.Show($"Do you want to {action} {selected.Email}?", "Confirm Account Change", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) return;
+        if (Ui.Confirm($"Do you want to {action} {selected.Email}?", "Confirm Account Change") != DialogResult.Yes) return;
         try
         {
             await userService.SetActiveAsync(selected.UserId, !selected.IsActive);
@@ -213,7 +293,7 @@ public sealed class UsersControl : UserControl
         }
         catch (Exception ex)
         {
-            MessageBox.Show(ex.Message, "Account Error", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            Ui.Warn(ex.Message, "Account Error");
         }
     }
 

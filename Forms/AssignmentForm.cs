@@ -1,6 +1,7 @@
 using FinalProjectFleetLink.Helpers;
 using FinalProjectFleetLink.Services;
 using FinalProjectFleetLink.Models;
+using FinalProjectFleetLink.UI;
 
 namespace FinalProjectFleetLink.Forms;
 
@@ -33,24 +34,39 @@ public sealed class AssignmentForm : Form
         Text = reassign ? "Reassign Driver" : "Assign Driver";
         StartPosition = FormStartPosition.CenterParent;
         FormBorderStyle = FormBorderStyle.FixedDialog;
+        AutoScaleMode = AutoScaleMode.Dpi;
         MaximizeBox = false;
         MinimizeBox = false;
-        ClientSize = new Size(540, 300);
-        Font = UiStyles.DefaultFont;
+        ClientSize = new Size(580, 355);
+        Font = AppTheme.BodyFont;
+        BackColor = AppTheme.PageBackground;
+        Padding = new Padding(AppTheme.SpacingLG);
+
+        var card = new RoundedCard
+        {
+            Dock = DockStyle.Fill,
+            CardColor = Color.White,
+            BorderColor = AppTheme.BorderDefault,
+            BorderWidth = 1f,
+            BorderRadius = AppTheme.RadiusLarge,
+            Padding = new Padding(AppTheme.SpacingXL)
+        };
 
         var layout = new TableLayoutPanel
         {
             Dock = DockStyle.Fill,
-            Padding = new Padding(22),
             ColumnCount = 2,
-            RowCount = 5
+            RowCount = 6,
+            BackColor = Color.Transparent
         };
-        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 125));
+        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 130));
         layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        for (var index = 0; index < 5; index++)
-        {
-            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, index == 3 ? 55 : 44));
-        }
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 46));
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 46));
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 46));
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 42));
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 32));
+        layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
         vehicleComboBox.DropDownStyle = ComboBoxStyle.DropDownList;
         vehicleComboBox.SelectedIndexChanged += VehicleComboBox_SelectedIndexChanged;
@@ -62,29 +78,30 @@ public sealed class AssignmentForm : Form
         AddField(layout, 1, "Driver", driverComboBox);
         AddField(layout, 2, "Start Date", startDatePicker);
         vehicleInfoLabel.AutoSize = true;
-        vehicleInfoLabel.ForeColor = Color.DarkOrange;
+        vehicleInfoLabel.ForeColor = AppTheme.WarningText;
+        vehicleInfoLabel.BackColor = Color.Transparent;
         driverInfoLabel.AutoSize = true;
-        driverInfoLabel.ForeColor = Color.DarkOrange;
+        driverInfoLabel.ForeColor = AppTheme.WarningText;
+        driverInfoLabel.BackColor = Color.Transparent;
         layout.Controls.Add(vehicleInfoLabel, 1, 3);
         layout.Controls.Add(driverInfoLabel, 1, 4);
 
         var buttonPanel = new FlowLayoutPanel
         {
             Dock = DockStyle.Bottom,
-            Height = 45,
+            Height = 42,
             FlowDirection = FlowDirection.RightToLeft,
-            WrapContents = false
+            WrapContents = false,
+            BackColor = Color.Transparent,
+            Padding = new Padding(0, AppTheme.SpacingSM, 0, 0)
         };
         saveButton.Text = reassign ? "Reassign" : "Assign";
-        saveButton.Width = 105;
+        saveButton.Width = 108;
         saveButton.Height = 34;
-        saveButton.BackColor = UiStyles.SidebarActive;
-        saveButton.ForeColor = Color.White;
-        saveButton.FlatStyle = FlatStyle.Flat;
-        saveButton.FlatAppearance.BorderSize = 0;
+        saveButton.Margin = new Padding(AppTheme.SpacingSM, 0, 0, 0);
         saveButton.Click += SaveButton_Click;
         cancelButton.Text = "Cancel";
-        cancelButton.Width = 100;
+        cancelButton.Width = 104;
         cancelButton.Height = 34;
         cancelButton.DialogResult = DialogResult.Cancel;
         buttonPanel.Controls.Add(saveButton);
@@ -92,9 +109,11 @@ public sealed class AssignmentForm : Form
         layout.Controls.Add(buttonPanel, 0, 5);
         layout.SetColumnSpan(buttonPanel, 2);
 
-        Controls.Add(layout);
+        card.Controls.Add(layout);
+        Controls.Add(card);
         AcceptButton = saveButton;
         CancelButton = cancelButton;
+        ThemeApplier.Apply(this);
     }
 
     private async void AssignmentForm_Load(object? sender, EventArgs e)
@@ -116,7 +135,7 @@ public sealed class AssignmentForm : Form
         }
         catch (Exception ex)
         {
-            MessageBox.Show("Assignment options could not be loaded.\n" + ex.Message, "Assignment Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            Ui.Error("Assignment options could not be loaded.\n" + ex.Message, "Assignment Error");
             DialogResult = DialogResult.Cancel;
         }
     }
@@ -151,9 +170,12 @@ public sealed class AssignmentForm : Form
             Text = labelText,
             AutoSize = true,
             Anchor = AnchorStyles.Left,
+            ForeColor = AppTheme.TextSecondary,
+            BackColor = Color.Transparent,
             Margin = new Padding(0, 8, 0, 0)
         }, 0, row);
         control.Dock = DockStyle.Fill;
+        control.Margin = new Padding(0, 6, 0, 6);
         layout.Controls.Add(control, 1, row);
     }
 
@@ -162,12 +184,12 @@ public sealed class AssignmentForm : Form
         if (vehicleComboBox.SelectedItem is not VehicleAssignmentOption vehicle
             || driverComboBox.SelectedItem is not DriverAssignmentOption driver)
         {
-            MessageBox.Show("Select a vehicle and a driver.", "Validation Error", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            Ui.Warn("Select a vehicle and a driver.", "Validation Error");
             return;
         }
         if (!vehicle.IsAvailable || !driver.IsAvailable)
         {
-            MessageBox.Show("The selected vehicle or driver is unavailable.", "Validation Error", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            Ui.Warn("The selected vehicle or driver is unavailable.", "Validation Error");
             return;
         }
 
@@ -181,11 +203,7 @@ public sealed class AssignmentForm : Form
             if (result.RequiresConfirmation)
             {
                 var warningText = string.Join(Environment.NewLine, result.Warnings ?? []);
-                var confirm = MessageBox.Show(
-                    warningText + Environment.NewLine + Environment.NewLine + "Continue anyway?",
-                    "Expiry Warning",
-                    MessageBoxButtons.YesNo,
-                    MessageBoxIcon.Warning);
+                var confirm = Ui.Confirm(warningText + Environment.NewLine + Environment.NewLine + "Continue anyway?", "Expiry Warning");
                 if (confirm != DialogResult.Yes)
                 {
                     return;
@@ -196,22 +214,22 @@ public sealed class AssignmentForm : Form
             }
             if (!result.Success)
             {
-                MessageBox.Show(result.ErrorMessage ?? "The assignment could not be saved.", "Assignment Error", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                Ui.Warn(result.ErrorMessage ?? "The assignment could not be saved.", "Assignment Error");
                 return;
             }
             DialogResult = DialogResult.OK;
         }
         catch (ArgumentException ex)
         {
-            MessageBox.Show(ex.Message, "Validation Error", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            Ui.Warn(ex.Message, "Validation Error");
         }
         catch (InvalidOperationException ex)
         {
-            MessageBox.Show(ex.Message, "Assignment Error", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            Ui.Warn(ex.Message, "Assignment Error");
         }
         catch (Exception ex)
         {
-            MessageBox.Show("The assignment could not be saved.\n" + ex.Message, "Assignment Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            Ui.Error("The assignment could not be saved.\n" + ex.Message, "Assignment Error");
         }
         finally
         {

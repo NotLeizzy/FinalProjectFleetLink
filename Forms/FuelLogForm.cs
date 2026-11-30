@@ -1,5 +1,6 @@
 using FinalProjectFleetLink.Helpers;
 using FinalProjectFleetLink.Services;
+using FinalProjectFleetLink.UI;
 
 namespace FinalProjectFleetLink.Forms;
 
@@ -36,18 +37,45 @@ public sealed class FuelLogForm : Form
         Text = existing is null ? "Record Fuel Usage" : "Edit Fuel Usage";
         StartPosition = FormStartPosition.CenterParent;
         FormBorderStyle = FormBorderStyle.FixedDialog;
+        AutoScaleMode = AutoScaleMode.Dpi;
         MaximizeBox = false;
         MinimizeBox = false;
-        ClientSize = new Size(620, 430);
-        Font = UiStyles.DefaultFont;
+        ClientSize = new Size(640, 520);
+        Font = AppTheme.BodyFont;
+        BackColor = AppTheme.PageBackground;
+        Padding = new Padding(AppTheme.SpacingLG);
         InitializeControls();
         Load += async (_, _) => await LoadVehiclesAsync();
     }
 
     private void InitializeControls()
     {
-        var title = new Label { Text = Text, Dock = DockStyle.Top, Height = 38, Font = new Font(UiStyles.DefaultFont, FontStyle.Bold), ForeColor = UiStyles.Text };
-        var layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 10, Padding = new Padding(12) };
+        var card = new RoundedCard
+        {
+            Dock = DockStyle.Fill,
+            CardColor = Color.White,
+            BorderColor = AppTheme.BorderDefault,
+            BorderWidth = 1f,
+            BorderRadius = AppTheme.RadiusLarge,
+            Padding = new Padding(AppTheme.SpacingXL)
+        };
+
+        var title = new Label
+        {
+            Text = Text,
+            Dock = DockStyle.Top,
+            Height = 36,
+            Font = AppTheme.SectionFont,
+            ForeColor = AppTheme.TextPrimary,
+            BackColor = Color.Transparent
+        };
+        var layout = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            ColumnCount = 2,
+            RowCount = 11,
+            BackColor = Color.Transparent
+        };
         layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 190));
         layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         AddRow(layout, 0, "Vehicle", vehicleComboBox);
@@ -60,6 +88,12 @@ public sealed class FuelLogForm : Form
         AddRow(layout, 7, "Previous fuel log", previousLabel);
         AddRow(layout, 8, "Cost per liter", priceLabel);
         AddRow(layout, 9, "Computed km/L", efficiencyLabel);
+
+        expectedLabel.ForeColor = AppTheme.TextPrimary;
+        previousLabel.ForeColor = AppTheme.TextPrimary;
+        priceLabel.ForeColor = AppTheme.TextPrimary;
+        efficiencyLabel.Font = AppTheme.BodyBoldFont;
+
         vehicleComboBox.DropDownStyle = ComboBoxStyle.DropDownList;
         vehicleComboBox.SelectedIndexChanged += async (_, _) => { if (!loading) await VehicleChangedAsync(); };
         tripComboBox.DropDownStyle = ComboBoxStyle.DropDownList;
@@ -87,22 +121,47 @@ public sealed class FuelLogForm : Form
                 await UpdatePreviousAsync(vehicle.VehicleId);
             }
         };
-        var buttons = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.RightToLeft };
-        var save = new Button { Text = "Save", Width = 95, Height = 34 };
-        var cancel = new Button { Text = "Cancel", Width = 95, Height = 34, DialogResult = DialogResult.Cancel };
+
+        layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        var buttons = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Bottom,
+            Height = 42,
+            FlowDirection = FlowDirection.RightToLeft,
+            WrapContents = false,
+            BackColor = Color.Transparent,
+            Padding = new Padding(0, AppTheme.SpacingSM, 0, 0)
+        };
+        var save = new Button { Text = "Save", Width = 104, Height = 34, Margin = new Padding(AppTheme.SpacingSM, 0, 0, 0) };
+        var cancel = new Button { Text = "Cancel", Width = 104, Height = 34, DialogResult = DialogResult.Cancel };
         save.Click += Save_Click;
-        buttons.Controls.Add(cancel); buttons.Controls.Add(save);
-        layout.Controls.Add(buttons, 1, 10);
-        layout.RowCount = 11;
-        Controls.Add(layout); Controls.Add(title);
-        AcceptButton = save; CancelButton = cancel;
+        buttons.Controls.Add(save);
+        buttons.Controls.Add(cancel);
+        layout.Controls.Add(buttons, 0, 10);
+        layout.SetColumnSpan(buttons, 2);
+
+        card.Controls.Add(layout);
+        card.Controls.Add(title);
+        Controls.Add(card);
+        AcceptButton = save;
+        CancelButton = cancel;
+        ThemeApplier.Apply(this);
     }
 
     private static void AddRow(TableLayoutPanel layout, int row, string label, Control control)
     {
-        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 34));
-        layout.Controls.Add(new Label { Text = label, AutoSize = true, Anchor = AnchorStyles.Left, Padding = new Padding(0, 7, 0, 0) }, 0, row);
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 38));
+        layout.Controls.Add(new Label
+        {
+            Text = label,
+            AutoSize = true,
+            Anchor = AnchorStyles.Left,
+            ForeColor = AppTheme.TextSecondary,
+            BackColor = Color.Transparent,
+            Margin = new Padding(0, 7, 0, 0)
+        }, 0, row);
         control.Dock = DockStyle.Fill;
+        control.Margin = new Padding(0, 5, 0, 5);
         layout.Controls.Add(control, 1, row);
     }
 
@@ -132,7 +191,7 @@ public sealed class FuelLogForm : Form
         catch (Exception ex)
         {
             loading = false;
-            MessageBox.Show("Fuel vehicles could not be loaded.\n" + ex.Message, "Fuel", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            Ui.Error("Fuel vehicles could not be loaded.\n" + ex.Message, "Fuel");
         }
     }
 
@@ -151,7 +210,7 @@ public sealed class FuelLogForm : Form
             tripComboBox.DisplayMember = nameof(TripChoice.DisplayName);
             if (existing?.TripId is int tripId) tripComboBox.SelectedItem = choices.FirstOrDefault(choice => choice.TripId == tripId);
         }
-        catch (Exception ex) { MessageBox.Show("Trips could not be loaded.\n" + ex.Message, "Fuel", MessageBoxButtons.OK, MessageBoxIcon.Error); }
+        catch (Exception ex) { Ui.Error("Trips could not be loaded.\n" + ex.Message, "Fuel"); }
         await UpdatePreviousAsync(vehicle.VehicleId);
     }
 
@@ -169,7 +228,7 @@ public sealed class FuelLogForm : Form
         {
             previousOdometer = null;
             previousLabel.Text = "Unavailable";
-            MessageBox.Show("Previous fuel log could not be loaded.\n" + ex.Message, "Fuel", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            Ui.Error("Previous fuel log could not be loaded.\n" + ex.Message, "Fuel");
         }
         UpdateHelpers();
     }
@@ -182,7 +241,7 @@ public sealed class FuelLogForm : Form
         if (vehicleComboBox.SelectedItem is not FuelLogVehicleOption vehicle || litersInput.Value <= 0)
         {
             efficiencyLabel.Text = "-";
-            efficiencyLabel.ForeColor = UiStyles.Text;
+            efficiencyLabel.ForeColor = AppTheme.TextPrimary;
             return;
         }
         try
@@ -190,34 +249,34 @@ public sealed class FuelLogForm : Form
             var km = FuelEfficiencyCalculator.ComputeKmPerLiter(previousOdometer, decimal.ToInt32(odometerInput.Value), litersInput.Value);
             var abnormal = FuelEfficiencyCalculator.IsAbnormal(km, vehicle.ExpectedKmPerLiter, FuelSettings.AbnormalTolerance);
             efficiencyLabel.Text = km.HasValue ? $"{km:0.##} km/L - {(abnormal ? "Abnormal" : "Normal")}" : "- (first log)";
-            efficiencyLabel.ForeColor = abnormal ? Color.Firebrick : Color.ForestGreen;
+            efficiencyLabel.ForeColor = abnormal ? AppTheme.ErrorText : AppTheme.SuccessText;
         }
         catch
         {
             efficiencyLabel.Text = "Invalid odometer";
-            efficiencyLabel.ForeColor = Color.Firebrick;
+            efficiencyLabel.ForeColor = AppTheme.ErrorText;
         }
     }
 
     private async void Save_Click(object? sender, EventArgs e)
     {
-        if (vehicleComboBox.SelectedItem is not FuelLogVehicleOption) { MessageBox.Show("Vehicle is required."); return; }
+        if (vehicleComboBox.SelectedItem is not FuelLogVehicleOption) { Ui.Warn("Vehicle is required.", "Validation Error"); return; }
         var request = Request;
         FuelLogAddResult result;
         try { result = existing is null
                 ? await service.AddAsync(request)
                 : await service.UpdateAsync(existing.FuelLogId, request); }
-        catch (Exception ex) { MessageBox.Show(ex.Message, "Fuel", MessageBoxButtons.OK, MessageBoxIcon.Warning); return; }
+        catch (Exception ex) { Ui.Warn(ex.Message, "Fuel"); return; }
         if (!result.Success && result.Warnings is { Count: > 0 } warnings)
         {
-            if (MessageBox.Show(string.Join("\n", warnings) + "\n\nContinue saving?", "Fuel warnings", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) return;
+            if (Ui.Confirm(string.Join("\n", warnings) + "\n\nContinue saving?", "Fuel warnings") != DialogResult.Yes) return;
             try { result = existing is null
                     ? await service.AddAsync(request, confirmWarnings: true)
                     : await service.UpdateAsync(existing.FuelLogId, request, confirmWarnings: true); }
-            catch (Exception ex) { MessageBox.Show(ex.Message, "Fuel", MessageBoxButtons.OK, MessageBoxIcon.Warning); return; }
+            catch (Exception ex) { Ui.Warn(ex.Message, "Fuel"); return; }
         }
-        if (!result.Success) { MessageBox.Show(result.ErrorMessage, "Fuel", MessageBoxButtons.OK, MessageBoxIcon.Warning); return; }
-        if (result.IsAbnormal) MessageBox.Show($"Abnormal fuel use: {result.KmPerLiter:0.##} km/L vs expected {result.ExpectedKmPerLiter:0.##} km/L", "Abnormal fuel use", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        if (!result.Success) { Ui.Warn(result.ErrorMessage, "Fuel"); return; }
+        if (result.IsAbnormal) Ui.Warn($"Abnormal fuel use: {result.KmPerLiter:0.##} km/L vs expected {result.ExpectedKmPerLiter:0.##} km/L", "Abnormal fuel use");
         DialogResult = DialogResult.OK;
     }
 }

@@ -2,6 +2,7 @@ using FinalProjectFleetLink.Forms;
 using FinalProjectFleetLink.Helpers;
 using FinalProjectFleetLink.Services;
 using FinalProjectFleetLink.Models;
+using FinalProjectFleetLink.UI;
 
 namespace FinalProjectFleetLink.Controls;
 
@@ -23,82 +24,202 @@ public sealed class AssignmentsControl : UserControl
     public AssignmentsControl()
     {
         Dock = DockStyle.Fill;
-        BackColor = UiStyles.ContentBackground;
+        BackColor = AppTheme.PageBackground;
+        DoubleBuffered = true;
         InitializeControls();
         Load += AssignmentsControl_Load;
     }
 
     private void InitializeControls()
     {
+        var headerPanel = new Panel
+        {
+            Dock = DockStyle.Top,
+            Height = 62,
+            BackColor = Color.Transparent
+        };
         var title = new Label
         {
             Text = "Driver Assignments",
             Dock = DockStyle.Top,
-            Height = 36,
-            Font = new Font(UiStyles.DefaultFont, FontStyle.Bold),
-            ForeColor = UiStyles.Text
+            Height = 32,
+            Font = AppTheme.TitleFont,
+            ForeColor = AppTheme.TextPrimary,
+            BackColor = Color.Transparent
         };
-        var filterPanel = new Panel { Dock = DockStyle.Top, Height = 75 };
-        branchComboBox.DropDownStyle = ComboBoxStyle.DropDownList;
-        branchComboBox.Width = 180;
-        branchComboBox.Location = new Point(55, 2);
-        branchComboBox.SelectedIndexChanged += async (_, _) => await LoadCurrentAsync();
-        filterPanel.Controls.Add(new Label { Text = "Branch", AutoSize = true, Location = new Point(0, 7) });
-        filterPanel.Controls.Add(branchComboBox);
+        var subtitle = new Label
+        {
+            Text = "Assign vehicles to drivers, reassign active pairings, and review history.",
+            Dock = DockStyle.Top,
+            Height = 22,
+            Font = AppTheme.BodySmall,
+            ForeColor = AppTheme.TextSecondary,
+            BackColor = Color.Transparent
+        };
+        headerPanel.Controls.Add(subtitle);
+        headerPanel.Controls.Add(title);
 
-        ConfigureButton(assignButton, "Assign", 0);
-        ConfigureButton(reassignButton, "Reassign", 110);
-        ConfigureButton(endButton, "End Assignment", 220);
-        ConfigureButton(refreshButton, "Refresh", 350);
+        var toolbarCard = new RoundedCard
+        {
+            Dock = DockStyle.Top,
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            CardColor = Color.White,
+            BorderColor = AppTheme.BorderDefault,
+            BorderWidth = 1f,
+            BorderRadius = AppTheme.RadiusLarge,
+            Padding = new Padding(AppTheme.SpacingLG, AppTheme.SpacingMD, AppTheme.SpacingLG, AppTheme.SpacingMD)
+        };
+
+        var toolbarLayout = new TableLayoutPanel
+        {
+            Dock = DockStyle.Top,
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            ColumnCount = 2,
+            RowCount = 1,
+            BackColor = Color.Transparent
+        };
+        toolbarLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        toolbarLayout.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+
+        var leftFilters = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            WrapContents = true,
+            BackColor = Color.Transparent,
+            Margin = new Padding(0)
+        };
+        branchComboBox.DropDownStyle = ComboBoxStyle.DropDownList;
+        branchComboBox.Width = 200;
+        branchComboBox.Margin = new Padding(0, 4, 0, 4);
+        branchComboBox.SelectedIndexChanged += async (_, _) => await LoadCurrentAsync();
+        leftFilters.Controls.Add(new Label
+        {
+            Text = "Branch",
+            AutoSize = true,
+            ForeColor = AppTheme.TextSecondary,
+            BackColor = Color.Transparent,
+            Margin = new Padding(0, 8, 6, 4)
+        });
+        leftFilters.Controls.Add(branchComboBox);
+
+        var rightButtons = new FlowLayoutPanel
+        {
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            WrapContents = false,
+            BackColor = Color.Transparent,
+            Margin = new Padding(AppTheme.SpacingMD, 2, 0, 2)
+        };
+
+        ConfigureButton(assignButton, $"{Icons.Add} Assign", isPrimary: true);
+        ConfigureButton(reassignButton, $"{Icons.Edit} Reassign");
+        ConfigureButton(endButton, "End Assignment");
+        ConfigureButton(refreshButton, $"{Icons.Refresh} Refresh");
         assignButton.Click += AssignButton_Click;
         reassignButton.Click += ReassignButton_Click;
         endButton.Click += EndButton_Click;
         refreshButton.Click += async (_, _) => await LoadAllAsync();
-        filterPanel.Controls.AddRange([assignButton, reassignButton, endButton, refreshButton]);
+        rightButtons.Controls.AddRange([refreshButton, reassignButton, endButton, assignButton]);
 
-        var historyFilters = new Panel { Dock = DockStyle.Top, Height = 42 };
+        toolbarLayout.Controls.Add(leftFilters, 0, 0);
+        toolbarLayout.Controls.Add(rightButtons, 1, 0);
+        toolbarCard.Controls.Add(toolbarLayout);
+
+        var spacer = new Panel { Dock = DockStyle.Top, Height = AppTheme.SpacingMD, BackColor = Color.Transparent };
+
+        var historyFilters = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Top,
+            Height = 46,
+            WrapContents = true,
+            BackColor = Color.Transparent,
+            Padding = new Padding(0, AppTheme.SpacingXS, 0, AppTheme.SpacingSM)
+        };
         historyFromPicker.Format = DateTimePickerFormat.Short;
         historyFromPicker.Value = DateTime.Today.AddMonths(-1);
-        historyFromPicker.Width = 105;
-        historyFromPicker.Location = new Point(35, 4);
+        historyFromPicker.Width = 115;
+        historyFromPicker.Margin = new Padding(0, 4, AppTheme.SpacingMD, 4);
         historyToPicker.Format = DateTimePickerFormat.Short;
         historyToPicker.Value = DateTime.Today;
-        historyToPicker.Width = 105;
-        historyToPicker.Location = new Point(205, 4);
-        var applyHistoryButton = new Button { Text = "Apply", Width = 75, Height = 28, Location = new Point(320, 2) };
+        historyToPicker.Width = 115;
+        historyToPicker.Margin = new Padding(0, 4, AppTheme.SpacingMD, 4);
+        var applyHistoryButton = new Button
+        {
+            Text = "Apply",
+            Tag = "primary",
+            Width = 84,
+            Height = 30,
+            Margin = new Padding(0, 2, 0, 2)
+        };
         applyHistoryButton.Click += async (_, _) => await LoadHistoryAsync();
         historyFilters.Controls.AddRange([
-            new Label { Text = "From", AutoSize = true, Location = new Point(0, 9) }, historyFromPicker,
-            new Label { Text = "To", AutoSize = true, Location = new Point(175, 9) }, historyToPicker,
+            new Label { Text = "From", AutoSize = true, ForeColor = AppTheme.TextSecondary, BackColor = Color.Transparent, Margin = new Padding(0, 8, 4, 4) }, historyFromPicker,
+            new Label { Text = "To", AutoSize = true, ForeColor = AppTheme.TextSecondary, BackColor = Color.Transparent, Margin = new Padding(0, 8, 4, 4) }, historyToPicker,
             applyHistoryButton
         ]);
 
         ConfigureCurrentGrid();
         ConfigureHistoryGrid();
-        var currentPage = new TabPage("Current assignments");
-        currentPage.Controls.Add(currentGrid);
-        var historyPage = new TabPage("History");
-        historyPage.Controls.Add(historyGrid);
+
+        var currentCard = new RoundedCard
+        {
+            Dock = DockStyle.Fill,
+            CardColor = Color.White,
+            BorderColor = AppTheme.BorderDefault,
+            BorderWidth = 1f,
+            BorderRadius = AppTheme.RadiusLarge,
+            Padding = new Padding(AppTheme.SpacingLG)
+        };
+        currentCard.Controls.Add(currentGrid);
+
+        var historyCard = new RoundedCard
+        {
+            Dock = DockStyle.Fill,
+            CardColor = Color.White,
+            BorderColor = AppTheme.BorderDefault,
+            BorderWidth = 1f,
+            BorderRadius = AppTheme.RadiusLarge,
+            Padding = new Padding(AppTheme.SpacingLG)
+        };
+        historyCard.Controls.Add(historyGrid);
+
+        var currentPage = new TabPage("Current assignments")
+        {
+            BackColor = AppTheme.PageBackground,
+            Padding = new Padding(0, AppTheme.SpacingSM, 0, 0)
+        };
+        currentPage.Controls.Add(currentCard);
+
+        var historyPage = new TabPage("History")
+        {
+            BackColor = AppTheme.PageBackground,
+            Padding = new Padding(0, AppTheme.SpacingSM, 0, 0)
+        };
+        historyPage.Controls.Add(historyCard);
         historyPage.Controls.Add(historyFilters);
+
         tabs.Dock = DockStyle.Fill;
+        tabs.ItemSize = new Size(160, 34);
         tabs.TabPages.Add(currentPage);
         tabs.TabPages.Add(historyPage);
 
         Controls.Add(tabs);
-        Controls.Add(filterPanel);
-        Controls.Add(title);
+        Controls.Add(spacer);
+        Controls.Add(toolbarCard);
+        Controls.Add(headerPanel);
     }
 
-    private static void ConfigureButton(Button button, string text, int left)
+    private static void ConfigureButton(Button button, string text, bool isPrimary = false)
     {
         button.Text = text;
-        button.Width = text == "End Assignment" ? 120 : 100;
-        button.Height = 30;
-        button.Location = new Point(left, 38);
-        button.BackColor = UiStyles.SidebarActive;
-        button.ForeColor = Color.White;
-        button.FlatStyle = FlatStyle.Flat;
-        button.FlatAppearance.BorderSize = 0;
+        button.Width = text == "End Assignment" ? 132 : 104;
+        button.Height = 32;
+        button.Margin = new Padding(AppTheme.SpacingSM, 0, 0, 0);
+        if (isPrimary) button.Tag = "primary";
     }
 
     private static DataGridView CreateGrid() => new()
@@ -162,7 +283,7 @@ public sealed class AssignmentsControl : UserControl
         }
         catch (Exception ex)
         {
-            MessageBox.Show("Assignments could not be loaded.\n" + ex.Message, "Assignments Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            Ui.Error("Assignments could not be loaded.\n" + ex.Message, "Assignments Error");
         }
         finally
         {
@@ -214,12 +335,12 @@ public sealed class AssignmentsControl : UserControl
         try
         {
             var result = await service.EndAssignmentAsync(assignment.AssignmentId, picker.SelectedDate);
-            if (!result.Success) MessageBox.Show(result.ErrorMessage, "End Assignment", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            if (!result.Success) Ui.Warn(result.ErrorMessage, "End Assignment");
             else await LoadAllAsync();
         }
         catch (Exception ex)
         {
-            MessageBox.Show(ex.Message, "End Assignment", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            Ui.Warn(ex.Message, "End Assignment");
         }
     }
 
@@ -229,12 +350,51 @@ public sealed class AssignmentsControl : UserControl
         public DateOnly SelectedDate => DateOnly.FromDateTime(picker.Value);
         public DatePickerForm(string title, DateOnly minimum)
         {
-            Text = title; StartPosition = FormStartPosition.CenterParent; FormBorderStyle = FormBorderStyle.FixedDialog;
-            ClientSize = new Size(280, 125); MinimizeBox = false; MaximizeBox = false;
-            picker.Format = DateTimePickerFormat.Short; picker.MinDate = minimum.ToDateTime(TimeOnly.MinValue); picker.MaxDate = DateTime.Today; picker.Value = DateTime.Today; picker.Location = new Point(20, 15);
-            var ok = new Button { Text = "End", DialogResult = DialogResult.OK, Location = new Point(105, 60), Width = 70 };
-            var cancel = new Button { Text = "Cancel", DialogResult = DialogResult.Cancel, Location = new Point(180, 60), Width = 70 };
-            Controls.AddRange([picker, ok, cancel]); AcceptButton = ok; CancelButton = cancel;
+            Text = title;
+            StartPosition = FormStartPosition.CenterParent;
+            FormBorderStyle = FormBorderStyle.FixedDialog;
+            AutoScaleMode = AutoScaleMode.Dpi;
+            ClientSize = new Size(340, 155);
+            MinimizeBox = false;
+            MaximizeBox = false;
+            Padding = new Padding(AppTheme.SpacingLG);
+
+            var card = new RoundedCard
+            {
+                Dock = DockStyle.Fill,
+                CardColor = Color.White,
+                BorderColor = AppTheme.BorderDefault,
+                BorderWidth = 1f,
+                BorderRadius = AppTheme.RadiusLarge,
+                Padding = new Padding(AppTheme.SpacingLG)
+            };
+
+            picker.Format = DateTimePickerFormat.Short;
+            picker.MinDate = minimum.ToDateTime(TimeOnly.MinValue);
+            picker.MaxDate = DateTime.Today;
+            picker.Value = DateTime.Today;
+            picker.Dock = DockStyle.Top;
+
+            var btnRow = new FlowLayoutPanel
+            {
+                Dock = DockStyle.Bottom,
+                Height = 40,
+                FlowDirection = FlowDirection.RightToLeft,
+                WrapContents = false,
+                BackColor = Color.Transparent,
+                Padding = new Padding(0, AppTheme.SpacingXS, 0, 0)
+            };
+            var ok = new Button { Text = "End", DialogResult = DialogResult.OK, Width = 84, Height = 32, Margin = new Padding(AppTheme.SpacingSM, 0, 0, 0) };
+            var cancel = new Button { Text = "Cancel", DialogResult = DialogResult.Cancel, Width = 84, Height = 32 };
+            btnRow.Controls.Add(ok);
+            btnRow.Controls.Add(cancel);
+
+            card.Controls.Add(btnRow);
+            card.Controls.Add(picker);
+            Controls.Add(card);
+            AcceptButton = ok;
+            CancelButton = cancel;
+            ThemeApplier.Apply(this);
         }
     }
 }

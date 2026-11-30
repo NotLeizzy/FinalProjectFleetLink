@@ -2,6 +2,7 @@ using FinalProjectFleetLink.Helpers;
 using FinalProjectFleetLink.Models;
 using FinalProjectFleetLink.Services;
 using FinalProjectFleetLink.Forms;
+using FinalProjectFleetLink.UI;
 
 namespace FinalProjectFleetLink.Controls;
 
@@ -19,7 +20,8 @@ public sealed class BranchesControl : UserControl
     public BranchesControl()
     {
         Dock = DockStyle.Fill;
-        BackColor = UiStyles.ContentBackground;
+        BackColor = AppTheme.PageBackground;
+        DoubleBuffered = true;
         InitializeControls();
         Load += BranchesControl_Load;
     }
@@ -29,53 +31,81 @@ public sealed class BranchesControl : UserControl
         var headerPanel = new Panel
         {
             Dock = DockStyle.Top,
-            Height = 74
+            Height = 64,
+            BackColor = Color.Transparent,
+            Padding = new Padding(0, 0, 0, AppTheme.SpacingSM)
+        };
+
+        var titleStack = new Panel
+        {
+            Dock = DockStyle.Left,
+            Width = 420,
+            BackColor = Color.Transparent
         };
         var titleLabel = new Label
         {
             Text = "Branches",
-            AutoSize = true,
-            Font = new Font(UiStyles.DefaultFont, FontStyle.Bold),
-            ForeColor = UiStyles.Text,
-            Location = new Point(0, 0)
+            Dock = DockStyle.Top,
+            Height = 32,
+            Font = AppTheme.TitleFont,
+            ForeColor = AppTheme.TextPrimary,
+            BackColor = Color.Transparent
         };
-        scopeLabel.AutoSize = true;
-        scopeLabel.ForeColor = Color.DimGray;
-        scopeLabel.Location = new Point(0, 32);
+        scopeLabel.Dock = DockStyle.Top;
+        scopeLabel.Height = 22;
+        scopeLabel.Font = AppTheme.BodySmall;
+        scopeLabel.ForeColor = AppTheme.TextSecondary;
+        scopeLabel.BackColor = Color.Transparent;
+        titleStack.Controls.Add(scopeLabel);
+        titleStack.Controls.Add(titleLabel);
+
+        var toolbarPanel = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Right,
+            AutoSize = true,
+            WrapContents = false,
+            FlowDirection = FlowDirection.LeftToRight,
+            BackColor = Color.Transparent,
+            Padding = new Padding(0, 10, 0, 0)
+        };
 
         showInactiveCheckBox.Text = "Show inactive";
         showInactiveCheckBox.AutoSize = true;
-        showInactiveCheckBox.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-        showInactiveCheckBox.Location = new Point(510, 5);
+        showInactiveCheckBox.Margin = new Padding(0, 7, AppTheme.SpacingMD, 0);
         showInactiveCheckBox.CheckedChanged += async (_, _) => await RefreshAsync();
 
-        addButton.Text = "Add";
-        editButton.Text = "Edit";
+        addButton.Text = $"{Icons.Add} Add";
+        addButton.Tag = "primary";
+        editButton.Text = $"{Icons.Edit} Edit";
         stateButton.Text = "Deactivate";
         foreach (var button in new[] { addButton, editButton, stateButton })
         {
-            button.Width = 100;
-            button.Height = 32;
-            button.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-            button.FlatStyle = FlatStyle.Flat;
+            button.Width = 108;
+            button.Height = 34;
+            button.Margin = new Padding(AppTheme.SpacingSM, 0, 0, 0);
         }
-        addButton.BackColor = UiStyles.SidebarActive;
-        addButton.ForeColor = Color.White;
-        addButton.FlatAppearance.BorderSize = 0;
-        addButton.Location = new Point(510, 38);
-        editButton.Location = new Point(620, 38);
-        stateButton.Location = new Point(730, 38);
         addButton.Click += AddButton_Click;
         editButton.Click += EditButton_Click;
         stateButton.Click += StateButton_Click;
 
-        headerPanel.Controls.AddRange([
-            titleLabel, scopeLabel, showInactiveCheckBox,
-            addButton, editButton, stateButton
-        ]);
+        toolbarPanel.Controls.AddRange([showInactiveCheckBox, editButton, stateButton, addButton]);
+
+        headerPanel.Controls.Add(toolbarPanel);
+        headerPanel.Controls.Add(titleStack);
 
         ConfigureGrid();
-        Controls.Add(branchesGrid);
+        var gridCard = new RoundedCard
+        {
+            Dock = DockStyle.Fill,
+            CardColor = Color.White,
+            BorderColor = AppTheme.BorderDefault,
+            BorderWidth = 1f,
+            BorderRadius = AppTheme.RadiusLarge,
+            Padding = new Padding(AppTheme.SpacingLG)
+        };
+        gridCard.Controls.Add(branchesGrid);
+
+        Controls.Add(gridCard);
         Controls.Add(headerPanel);
     }
 
@@ -159,11 +189,7 @@ public sealed class BranchesControl : UserControl
         }
         catch (Exception ex)
         {
-            MessageBox.Show(
-                "Branches could not be loaded.\n" + ex.Message,
-                "Load Error",
-                MessageBoxButtons.OK,
-                MessageBoxIcon.Error);
+            Ui.Error("Branches could not be loaded.\n" + ex.Message, "Load Error");
         }
     }
 
@@ -219,11 +245,7 @@ public sealed class BranchesControl : UserControl
         {
             if (!selected.IsActive)
             {
-                if (MessageBox.Show(
-                    $"Activate branch {selected.BranchCode}?",
-                    "Confirm Activation",
-                    MessageBoxButtons.YesNo,
-                    MessageBoxIcon.Question) != DialogResult.Yes)
+                if (Ui.Confirm($"Activate branch {selected.BranchCode}?", "Confirm Activation") != DialogResult.Yes)
                 {
                     return;
                 }
@@ -236,18 +258,14 @@ public sealed class BranchesControl : UserControl
             var result = await branchService.DeactivateAsync(selected.BranchId, false);
             if (result.ErrorMessage is not null)
             {
-                MessageBox.Show(result.ErrorMessage, "Branch Action", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                Ui.Warn(result.ErrorMessage, "Branch Action");
                 return;
             }
 
             var check = result.DeactivationCheck!;
             if (check.HasBlockingRecords)
             {
-                MessageBox.Show(
-                    BuildBlockerMessage(check),
-                    "Branch Cannot Be Deactivated",
-                    MessageBoxButtons.OK,
-                    MessageBoxIcon.Warning);
+                Ui.Warn(BuildBlockerMessage(check), "Branch Cannot Be Deactivated");
                 return;
             }
 
@@ -256,8 +274,7 @@ public sealed class BranchesControl : UserControl
                 var warning = $"{check.ActiveUsers} active user account(s) belong to this branch. "
                     + "They will remain linked, but this branch cannot be selected for new records.\n\n"
                     + "Continue deactivating the branch?";
-                if (MessageBox.Show(warning, "Active Users", MessageBoxButtons.YesNo, MessageBoxIcon.Warning)
-                    != DialogResult.Yes)
+                if (Ui.Confirm(warning, "Active Users") != DialogResult.Yes)
                 {
                     return;
                 }
@@ -265,28 +282,16 @@ public sealed class BranchesControl : UserControl
                 result = await branchService.DeactivateAsync(selected.BranchId, true);
                 if (!result.Success)
                 {
-                    MessageBox.Show(
-                        result.ErrorMessage ?? BuildBlockerMessage(result.DeactivationCheck!),
-                        "Branch Cannot Be Deactivated",
-                        MessageBoxButtons.OK,
-                        MessageBoxIcon.Warning);
+                    Ui.Warn(result.ErrorMessage ?? BuildBlockerMessage(result.DeactivationCheck!), "Branch Cannot Be Deactivated");
                     return;
                 }
             }
-            else if (MessageBox.Show(
-                $"Deactivate branch {selected.BranchCode}?",
-                "Confirm Deactivation",
-                MessageBoxButtons.YesNo,
-                MessageBoxIcon.Warning) == DialogResult.Yes)
+            else if (Ui.Confirm($"Deactivate branch {selected.BranchCode}?", "Confirm Deactivation") == DialogResult.Yes)
             {
                 result = await branchService.DeactivateAsync(selected.BranchId, true);
                 if (!result.Success)
                 {
-                    MessageBox.Show(
-                        result.ErrorMessage ?? BuildBlockerMessage(result.DeactivationCheck!),
-                        "Branch Cannot Be Deactivated",
-                        MessageBoxButtons.OK,
-                        MessageBoxIcon.Warning);
+                    Ui.Warn(result.ErrorMessage ?? BuildBlockerMessage(result.DeactivationCheck!), "Branch Cannot Be Deactivated");
                     return;
                 }
             }
@@ -299,11 +304,7 @@ public sealed class BranchesControl : UserControl
         }
         catch (Exception ex)
         {
-            MessageBox.Show(
-                "The branch status could not be changed.\n" + ex.Message,
-                "Branch Action Error",
-                MessageBoxButtons.OK,
-                MessageBoxIcon.Error);
+            Ui.Error("The branch status could not be changed.\n" + ex.Message, "Branch Action Error");
         }
     }
 

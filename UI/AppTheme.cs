@@ -29,18 +29,49 @@ namespace FinalProjectFleetLink.UI
         // Surface & Borders
         public static readonly Color CardBackground = Color.White;
         public static readonly Color SurfaceBackground = ColorTranslator.FromHtml("#F8FAFC");
+        public static readonly Color PageBackground = ColorTranslator.FromHtml("#F1F5F9");
+        public static readonly Color SidebarBackground = ColorTranslator.FromHtml("#0B2A4A");
+        public static readonly Color SidebarHover = Color.FromArgb(30, 255, 255, 255);
+        public static readonly Color SidebarActive = ColorTranslator.FromHtml("#14507A");
+        public static readonly Color TopBarBackground = Color.White;
         public static readonly Color BorderDefault = ColorTranslator.FromHtml("#E2E8F0");
         public static readonly Color BorderHover = ColorTranslator.FromHtml("#CBD5E1");
+        public static readonly Color BorderSubtle = ColorTranslator.FromHtml("#F1F5F9");
         public static readonly Color FocusBorder = ColorTranslator.FromHtml("#F5A623");
         public static readonly Color FocusRingColor = Color.FromArgb(40, 245, 166, 35); // Soft glow
 
-        // Feedback
+        // Feedback & Status Badges
         public static readonly Color ErrorText = ColorTranslator.FromHtml("#D64545");
         public static readonly Color ErrorBackground = ColorTranslator.FromHtml("#FEECEC");
         public static readonly Color ErrorBorder = ColorTranslator.FromHtml("#FCA5A5");
 
         public static readonly Color SuccessText = ColorTranslator.FromHtml("#16A34A");
         public static readonly Color SuccessBackground = ColorTranslator.FromHtml("#F0FDF4");
+        public static readonly Color SuccessBorder = ColorTranslator.FromHtml("#BBF7D0");
+
+        public static readonly Color WarningText = ColorTranslator.FromHtml("#D97706");
+        public static readonly Color WarningBackground = ColorTranslator.FromHtml("#FFFBEB");
+        public static readonly Color WarningBorder = ColorTranslator.FromHtml("#FDE68A");
+
+        public static readonly Color InfoText = ColorTranslator.FromHtml("#0284C7");
+        public static readonly Color InfoBackground = ColorTranslator.FromHtml("#F0F9FF");
+        public static readonly Color InfoBorder = ColorTranslator.FromHtml("#BAE6FD");
+
+        // --- Spacing Scale (pixels) ---
+        public const int SpacingXXS = 2;
+        public const int SpacingXS = 4;
+        public const int SpacingSM = 8;
+        public const int SpacingMD = 12;
+        public const int SpacingLG = 16;
+        public const int SpacingXL = 20;
+        public const int Spacing2XL = 24;
+        public const int Spacing3XL = 32;
+
+        // --- Corner Radii (pixels) ---
+        public const int RadiusSmall = 4;
+        public const int RadiusMedium = 8;
+        public const int RadiusLarge = 12;
+        public const int RadiusXLarge = 16;
 
         // --- Typography ---
         private static readonly PrivateFontCollection _fontCollection = new PrivateFontCollection();
@@ -137,24 +168,57 @@ namespace FinalProjectFleetLink.UI
         public static Font BodySmall => GetFont(9f, FontStyle.Regular);
         public static Font Caption => GetFont(8f, FontStyle.Regular);
         public static Font Eyebrow => GetFont(8.5f, FontStyle.Bold);
+
+        // App-wide semantic typography scale
+        public static Font TitleFont => GetFont(18f, FontStyle.Bold);
+        public static Font SectionFont => GetFont(13f, FontStyle.Bold);
+        public static Font TableHeaderFont => GetFont(9.5f, FontStyle.Bold);
+        public static Font BodyFont => GetFont(10f, FontStyle.Regular);
+        public static Font BodyBoldFont => GetFont(10f, FontStyle.Bold);
+        public static Font SmallFont => GetFont(8.5f, FontStyle.Regular);
     }
 
     public static class Icons
     {
         // Segoe Fluent Icons / Segoe MDL2 Assets verified Unicode hex glyphs
-        public const string Person = "\uE77B";            // User / Contact
-        public const string Mail = "\uE715";              // Mail envelope
-        public const string Lock = "\uE72E";              // Padlock
-        public const string EyeOpen = "\uE7B3";           // View / Eye
-        public const string EyeSlash = "\uED1A";          // Hide / Closed Eye
-        public const string ChevronRight = "\uE76C";      // Right arrow / Chevron
-        public const string ArrowRight = "\uE72A";        // Forward arrow
-        public const string CheckMark = "\uE73E";         // Checkmark
-        public const string Warning = "\uE7BA";           // Warning triangle
-        public const string Error = "\uEA39";             // Error circle / X
-        public const string Truck = "\uE806";             // Transportation / Vehicle
-        public const string Pin = "\uE707";               // Map pin
-        public const string Shield = "\uEA18";            // Shield
-        public const string Refresh = "\uE72C";           // Sync / Refresh
+        public const string Dashboard = "\uF246";          // ViewDashboard
+        public const string Branches = "\uE707";           // Map pin / location
+        public const string Users = "\uE716";              // People / user group
+        public const string Vehicles = "\uE804";           // Car / vehicle
+        public const string Drivers = "\uE77B";            // Contact / driver profile
+        public const string Assignments = "\uF0E3";        // Clipboard / task assignment
+        public const string Shipments = "\uE7B8";          // Package / shipment box
+        public const string Trips = "\uE816";              // Route / navigation
+        public const string Dispatch = "\uE8BD";           // Send / dispatch action
+        public const string Maintenance = "\uE90F";        // Repair / wrench
+        public const string Fuel = "\uEB42";               // Drop / fuel droplet
+        public const string Reports = "\uE9D9";            // Analytics / chart report
+        public const string Settings = "\uE713";           // Settings gear
+        public const string Search = "\uE721";             // Search magnifying glass
+        public const string Add = "\uE710";                // Plus / add
+        public const string Edit = "\uE70F";               // Pencil / edit
+        public const string Delete = "\uE74D";             // Trash / delete
+        public const string Refresh = "\uE72C";            // Sync / refresh
+        public const string Save = "\uE74E";               // Save diskette
+        public const string Close = "\uE711";              // ChromeClose / cancel
+        public const string Logout = "\uE7E8";             // SignOut / power
+        public const string Calendar = "\uE787";           // Calendar
+        public const string Warning = "\uE7BA";            // Warning triangle
+        public const string Check = "\uE73E";              // Checkmark
+        public const string Info = "\uE946";               // Info circle
+
+        // Login & general UI glyphs
+        public const string Person = "\uE77B";             // User / Contact
+        public const string Mail = "\uE715";               // Mail envelope
+        public const string Lock = "\uE72E";               // Padlock
+        public const string EyeOpen = "\uE7B3";            // View / Eye
+        public const string EyeSlash = "\uED1A";           // Hide / Closed Eye
+        public const string ChevronRight = "\uE76C";       // Right arrow / Chevron
+        public const string ArrowRight = "\uE72A";         // Forward arrow
+        public const string CheckMark = "\uE73E";          // Checkmark
+        public const string Error = "\uEA39";              // Error circle / X
+        public const string Truck = "\uE806";              // Transportation / Vehicle
+        public const string Pin = "\uE707";                // Map pin
+        public const string Shield = "\uEA18";             // Shield
     }
 }

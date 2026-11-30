@@ -2,6 +2,7 @@ using FinalProjectFleetLink.Helpers;
 using FinalProjectFleetLink.Models;
 using FinalProjectFleetLink.Services;
 using ScottPlot.WinForms;
+using FinalProjectFleetLink.UI;
 
 namespace FinalProjectFleetLink.Controls;
 
@@ -14,13 +15,14 @@ public sealed class DashboardControl : UserControl
     private readonly DataGridView expiringGrid = new();
     private readonly DataGridView abnormalFuelGrid = new();
     private readonly FormsPlot statusChart = new();
-    private readonly Dictionary<string, Label> kpiValues = new();
+    private readonly Dictionary<string, StatCard> kpiValues = new();
     private bool loading;
 
     public DashboardControl()
     {
         Dock = DockStyle.Fill;
-        BackColor = UiStyles.ContentBackground;
+        BackColor = AppTheme.PageBackground;
+        DoubleBuffered = true;
         InitializeControls();
         Load += DashboardControl_Load;
     }
@@ -30,17 +32,22 @@ public sealed class DashboardControl : UserControl
         var filterPanel = new Panel
         {
             Dock = DockStyle.Top,
-            Height = 48
+            Height = 48,
+            BackColor = Color.Transparent,
+            Padding = new Padding(0, 0, 0, AppTheme.SpacingSM)
         };
         var branchLabel = new Label
         {
             Text = "Branch:",
             AutoSize = true,
-            Location = new Point(0, 9)
+            Font = AppTheme.BodyBoldFont,
+            ForeColor = AppTheme.TextSecondary,
+            BackColor = Color.Transparent,
+            Location = new Point(0, 10)
         };
         branchComboBox.DropDownStyle = ComboBoxStyle.DropDownList;
-        branchComboBox.Width = 210;
-        branchComboBox.Location = new Point(58, 4);
+        branchComboBox.Width = 220;
+        branchComboBox.Location = new Point(62, 5);
         branchComboBox.SelectedIndexChanged += async (_, _) =>
         {
             if (!loading)
@@ -48,113 +55,94 @@ public sealed class DashboardControl : UserControl
                 await RefreshAsync();
             }
         };
-        refreshButton.Text = "Refresh";
-        refreshButton.Width = 95;
-        refreshButton.Height = 30;
-        refreshButton.Location = new Point(280, 3);
+        refreshButton.Text = $"{Icons.Refresh} Refresh";
+        refreshButton.Width = 105;
+        refreshButton.Height = 32;
+        refreshButton.Location = new Point(294, 4);
         refreshButton.Click += async (_, _) => await RefreshAsync();
         filterPanel.Controls.AddRange([branchLabel, branchComboBox, refreshButton]);
 
         cardsPanel.Dock = DockStyle.Top;
-        cardsPanel.Height = 174;
+        cardsPanel.Height = 224;
         cardsPanel.AutoScroll = true;
         cardsPanel.WrapContents = true;
-        cardsPanel.Padding = new Padding(0, 0, 0, 8);
-        AddKpiCard("Total Vehicles", "TotalVehicles");
-        AddKpiCard("Available", "AvailableVehicles");
-        AddKpiCard("On Trip", "VehiclesOnTrip");
-        AddKpiCard("In Maintenance", "VehiclesInMaintenance");
-        AddKpiCard("Active Drivers", "ActiveDrivers");
-        AddKpiCard("Drivers On Leave", "DriversOnLeave");
-        AddKpiCard("Vehicles Without Driver", "VehiclesWithoutCurrentDriver");
-        AddKpiCard("Drivers Without Vehicle", "DriversWithoutCurrentVehicle");
-        AddKpiCard("Trips Today", "TripsToday");
-        AddKpiCard("Trips In Transit", "TripsInTransit");
-        AddKpiCard("Abnormal Fuel Flags", "AbnormalFuelFlags");
-        AddKpiCard("Maintenance Due", "MaintenanceDue");
-        AddKpiCard("Registrations Expiring", "RegistrationsExpiring");
-        AddKpiCard("Licenses Expiring", "LicensesExpiring");
+        cardsPanel.BackColor = Color.Transparent;
+        cardsPanel.Padding = new Padding(0, AppTheme.SpacingXS, 0, AppTheme.SpacingSM);
+        AddKpiCard("Total Vehicles", "TotalVehicles", Icons.Vehicles, AppTheme.NavyMedium);
+        AddKpiCard("Available", "AvailableVehicles", Icons.Check, AppTheme.SuccessText);
+        AddKpiCard("On Trip", "VehiclesOnTrip", Icons.Trips, AppTheme.AmberAccent);
+        AddKpiCard("In Maintenance", "VehiclesInMaintenance", Icons.Maintenance, AppTheme.WarningText);
+        AddKpiCard("Active Drivers", "ActiveDrivers", Icons.Drivers, AppTheme.SuccessText);
+        AddKpiCard("Drivers On Leave", "DriversOnLeave", Icons.Calendar, AppTheme.TextSecondary);
+        AddKpiCard("Vehicles Without Driver", "VehiclesWithoutCurrentDriver", Icons.Warning, AppTheme.WarningText);
+        AddKpiCard("Drivers Without Vehicle", "DriversWithoutCurrentVehicle", Icons.Users, AppTheme.WarningText);
+        AddKpiCard("Trips Today", "TripsToday", Icons.Dispatch, AppTheme.InfoText);
+        AddKpiCard("Trips In Transit", "TripsInTransit", Icons.Truck, AppTheme.AmberAccent);
+        AddKpiCard("Abnormal Fuel Flags", "AbnormalFuelFlags", Icons.Fuel, AppTheme.ErrorText);
+        AddKpiCard("Maintenance Due", "MaintenanceDue", Icons.Maintenance, AppTheme.ErrorText);
+        AddKpiCard("Registrations Expiring", "RegistrationsExpiring", Icons.Info, AppTheme.WarningText);
+        AddKpiCard("Licenses Expiring", "LicensesExpiring", Icons.Assignments, AppTheme.WarningText);
 
         ConfigureGrid(expiringGrid);
         ConfigureGrid(abnormalFuelGrid);
+
         var listsPanel = new TableLayoutPanel
         {
             Dock = DockStyle.Fill,
             ColumnCount = 2,
-            RowCount = 2,
-            Padding = new Padding(0, 0, 0, 8)
+            RowCount = 1,
+            BackColor = Color.Transparent,
+            Margin = new Padding(0)
         };
         listsPanel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
         listsPanel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
-        listsPanel.RowStyles.Add(new RowStyle(SizeType.Absolute, 30));
         listsPanel.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-        listsPanel.Controls.Add(CreateSectionLabel("Expiring soon"), 0, 0);
-        listsPanel.Controls.Add(CreateSectionLabel("Recent abnormal fuel logs"), 1, 0);
-        listsPanel.Controls.Add(expiringGrid, 0, 1);
-        listsPanel.Controls.Add(abnormalFuelGrid, 1, 1);
+
+        var expiringCard = RoundedCard.CreateSection("Expiring soon", expiringGrid);
+        expiringCard.Margin = new Padding(0, 0, AppTheme.SpacingSM, 0);
+        var abnormalCard = RoundedCard.CreateSection("Recent abnormal fuel logs", abnormalFuelGrid);
+        abnormalCard.Margin = new Padding(AppTheme.SpacingSM, 0, AppTheme.SpacingSM, 0);
+
+        listsPanel.Controls.Add(expiringCard, 0, 0);
+        listsPanel.Controls.Add(abnormalCard, 1, 0);
 
         statusChart.Dock = DockStyle.Fill;
         statusChart.BackColor = Color.White;
+        var chartCard = RoundedCard.CreateSection("Vehicles by status", statusChart);
+        chartCard.Margin = new Padding(AppTheme.SpacingSM, 0, 0, 0);
 
         var bottomPanel = new TableLayoutPanel
         {
             Dock = DockStyle.Fill,
             ColumnCount = 2,
             RowCount = 1,
-            Padding = new Padding(0, 0, 0, 8)
+            BackColor = Color.Transparent,
+            Padding = new Padding(0, AppTheme.SpacingSM, 0, 0)
         };
         bottomPanel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 68));
         bottomPanel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 32));
+        bottomPanel.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         bottomPanel.Controls.Add(listsPanel, 0, 0);
-        bottomPanel.Controls.Add(statusChart, 1, 0);
+        bottomPanel.Controls.Add(chartCard, 1, 0);
 
         Controls.Add(bottomPanel);
         Controls.Add(cardsPanel);
         Controls.Add(filterPanel);
     }
 
-    private void AddKpiCard(string title, string key)
+    private void AddKpiCard(string title, string key, string iconGlyph, Color accentColor)
     {
-        var card = new Panel
+        var card = new StatCard
         {
-            Width = 155,
-            Height = 72,
-            BackColor = Color.White,
-            Margin = new Padding(0, 0, 8, 8),
-            Padding = new Padding(10)
+            Title = title,
+            Value = "-",
+            IconGlyph = iconGlyph,
+            AccentColor = accentColor,
+            Size = new Size(176, 94)
         };
-        var titleLabel = new Label
-        {
-            Text = title,
-            AutoSize = false,
-            Width = 135,
-            Height = 28,
-            ForeColor = Color.DimGray
-        };
-        var valueLabel = new Label
-        {
-            Text = "-",
-            AutoSize = false,
-            Width = 135,
-            Height = 30,
-            Top = 30,
-            Font = new Font(UiStyles.DefaultFont, FontStyle.Bold),
-            ForeColor = UiStyles.Text
-        };
-        card.Controls.Add(titleLabel);
-        card.Controls.Add(valueLabel);
         cardsPanel.Controls.Add(card);
-        kpiValues[key] = valueLabel;
+        kpiValues[key] = card;
     }
-
-    private static Label CreateSectionLabel(string text) => new()
-    {
-        Text = text,
-        Dock = DockStyle.Fill,
-        Font = new Font(UiStyles.DefaultFont, FontStyle.Bold),
-        ForeColor = UiStyles.Text,
-        TextAlign = ContentAlignment.MiddleLeft
-    };
 
     private static void ConfigureGrid(DataGridView grid)
     {
@@ -184,11 +172,7 @@ public sealed class DashboardControl : UserControl
         }
         catch (Exception ex)
         {
-            MessageBox.Show(
-                "Dashboard filters could not be loaded.\n" + ex.Message,
-                "Dashboard Error",
-                MessageBoxButtons.OK,
-                MessageBoxIcon.Error);
+            Ui.Error("Dashboard filters could not be loaded.\n" + ex.Message, "Dashboard Error");
         }
         finally
         {
@@ -230,11 +214,7 @@ public sealed class DashboardControl : UserControl
         }
         catch (Exception ex)
         {
-            MessageBox.Show(
-                "Dashboard data could not be loaded.\n" + ex.Message,
-                "Dashboard Error",
-                MessageBoxButtons.OK,
-                MessageBoxIcon.Error);
+            Ui.Error("Dashboard data could not be loaded.\n" + ex.Message, "Dashboard Error");
         }
         finally
         {
@@ -244,20 +224,20 @@ public sealed class DashboardControl : UserControl
 
     private void UpdateKpis(DashboardKpis kpis)
     {
-        kpiValues[nameof(kpis.TotalVehicles)].Text = kpis.TotalVehicles.ToString();
-        kpiValues[nameof(kpis.AvailableVehicles)].Text = kpis.AvailableVehicles.ToString();
-        kpiValues[nameof(kpis.VehiclesOnTrip)].Text = kpis.VehiclesOnTrip.ToString();
-        kpiValues[nameof(kpis.VehiclesInMaintenance)].Text = kpis.VehiclesInMaintenance.ToString();
-        kpiValues[nameof(kpis.ActiveDrivers)].Text = kpis.ActiveDrivers.ToString();
-        kpiValues[nameof(kpis.DriversOnLeave)].Text = kpis.DriversOnLeave.ToString();
-        kpiValues[nameof(kpis.VehiclesWithoutCurrentDriver)].Text = kpis.VehiclesWithoutCurrentDriver.ToString();
-        kpiValues[nameof(kpis.DriversWithoutCurrentVehicle)].Text = kpis.DriversWithoutCurrentVehicle.ToString();
-        kpiValues[nameof(kpis.TripsToday)].Text = kpis.TripsToday.ToString();
-        kpiValues[nameof(kpis.TripsInTransit)].Text = kpis.TripsInTransit.ToString();
-        kpiValues[nameof(kpis.AbnormalFuelFlags)].Text = kpis.AbnormalFuelFlags.ToString();
-        kpiValues[nameof(kpis.MaintenanceDue)].Text = kpis.MaintenanceDue.ToString();
-        kpiValues[nameof(kpis.RegistrationsExpiring)].Text = kpis.RegistrationsExpiring.ToString();
-        kpiValues[nameof(kpis.LicensesExpiring)].Text = kpis.LicensesExpiring.ToString();
+        kpiValues[nameof(kpis.TotalVehicles)].Value = kpis.TotalVehicles.ToString();
+        kpiValues[nameof(kpis.AvailableVehicles)].Value = kpis.AvailableVehicles.ToString();
+        kpiValues[nameof(kpis.VehiclesOnTrip)].Value = kpis.VehiclesOnTrip.ToString();
+        kpiValues[nameof(kpis.VehiclesInMaintenance)].Value = kpis.VehiclesInMaintenance.ToString();
+        kpiValues[nameof(kpis.ActiveDrivers)].Value = kpis.ActiveDrivers.ToString();
+        kpiValues[nameof(kpis.DriversOnLeave)].Value = kpis.DriversOnLeave.ToString();
+        kpiValues[nameof(kpis.VehiclesWithoutCurrentDriver)].Value = kpis.VehiclesWithoutCurrentDriver.ToString();
+        kpiValues[nameof(kpis.DriversWithoutCurrentVehicle)].Value = kpis.DriversWithoutCurrentVehicle.ToString();
+        kpiValues[nameof(kpis.TripsToday)].Value = kpis.TripsToday.ToString();
+        kpiValues[nameof(kpis.TripsInTransit)].Value = kpis.TripsInTransit.ToString();
+        kpiValues[nameof(kpis.AbnormalFuelFlags)].Value = kpis.AbnormalFuelFlags.ToString();
+        kpiValues[nameof(kpis.MaintenanceDue)].Value = kpis.MaintenanceDue.ToString();
+        kpiValues[nameof(kpis.RegistrationsExpiring)].Value = kpis.RegistrationsExpiring.ToString();
+        kpiValues[nameof(kpis.LicensesExpiring)].Value = kpis.LicensesExpiring.ToString();
     }
 
     private void UpdateChart(IReadOnlyList<VehicleStatusCount> statuses)
@@ -267,14 +247,14 @@ public sealed class DashboardControl : UserControl
             .Select((status, index) => new ScottPlot.Bar
             {
                 Position = index,
-                Value = status.Count
+                Value = status.Count,
+                FillColor = ScottPlot.Color.FromHex("#14507A")
             })
             .ToArray();
         statusChart.Plot.Add.Bars(bars);
         statusChart.Plot.Axes.Bottom.SetTicks(
             statuses.Select((_, index) => (double)index).ToArray(),
             statuses.Select(status => status.Status).ToArray());
-        statusChart.Plot.Title("Vehicles by status");
         statusChart.Plot.Axes.Margins(bottom: 0, top: 0.1);
         statusChart.Refresh();
     }

@@ -1,5 +1,5 @@
-using FinalProjectFleetLink.Helpers;
 using FinalProjectFleetLink.Models;
+using FinalProjectFleetLink.UI;
 
 namespace FinalProjectFleetLink.Controls;
 
@@ -8,26 +8,41 @@ public sealed class PlaceholderControl : UserControl
     public PlaceholderControl(Module module)
     {
         Dock = DockStyle.Fill;
-        BackColor = UiStyles.ContentBackground;
+        BackColor = AppTheme.PageBackground;
+        DoubleBuffered = true;
+
+        var card = new RoundedCard
+        {
+            Dock = DockStyle.Top,
+            Height = 140,
+            CardColor = Color.White,
+            BorderColor = AppTheme.BorderDefault,
+            BorderWidth = 1f,
+            BorderRadius = AppTheme.RadiusLarge,
+            Padding = new Padding(AppTheme.Spacing2XL)
+        };
 
         var titleLabel = new Label
         {
             Text = GetModuleName(module),
-            AutoSize = true,
-            Font = new Font(UiStyles.DefaultFont, FontStyle.Bold),
-            ForeColor = UiStyles.Text,
-            Location = new Point(32, 28)
+            Dock = DockStyle.Top,
+            Height = 36,
+            Font = AppTheme.TitleFont,
+            ForeColor = AppTheme.TextPrimary,
+            BackColor = Color.Transparent
         };
         var messageLabel = new Label
         {
             Text = "Coming soon",
-            AutoSize = true,
-            Font = new Font(UiStyles.DefaultFont.FontFamily, 18F),
-            ForeColor = Color.DimGray,
-            Location = new Point(32, 76)
+            Dock = DockStyle.Top,
+            Height = 28,
+            Font = AppTheme.BodyFont,
+            ForeColor = AppTheme.TextSecondary,
+            BackColor = Color.Transparent
         };
-        Controls.Add(titleLabel);
-        Controls.Add(messageLabel);
+        card.Controls.Add(messageLabel);
+        card.Controls.Add(titleLabel);
+        Controls.Add(card);
     }
 
     private static string GetModuleName(Module module) => module switch

@@ -1,6 +1,7 @@
 using FinalProjectFleetLink.Helpers;
 using FinalProjectFleetLink.Models;
 using FinalProjectFleetLink.Services;
+using FinalProjectFleetLink.UI;
 
 namespace FinalProjectFleetLink.Forms;
 
@@ -31,24 +32,38 @@ public sealed class ShipmentForm : Form
         Text = existing is null ? "Add Shipment" : "Edit Shipment";
         StartPosition = FormStartPosition.CenterParent;
         FormBorderStyle = FormBorderStyle.FixedDialog;
+        AutoScaleMode = AutoScaleMode.Dpi;
         MaximizeBox = false;
         MinimizeBox = false;
-        ClientSize = new Size(540, 410);
-        Font = UiStyles.DefaultFont;
+        ClientSize = new Size(580, 455);
+        Font = AppTheme.BodyFont;
+        BackColor = AppTheme.PageBackground;
+        Padding = new Padding(AppTheme.SpacingLG);
+
+        var card = new RoundedCard
+        {
+            Dock = DockStyle.Fill,
+            CardColor = Color.White,
+            BorderColor = AppTheme.BorderDefault,
+            BorderWidth = 1f,
+            BorderRadius = AppTheme.RadiusLarge,
+            Padding = new Padding(AppTheme.SpacingXL)
+        };
 
         var layout = new TableLayoutPanel
         {
             Dock = DockStyle.Fill,
-            Padding = new Padding(22),
             ColumnCount = 2,
-            RowCount = 8
+            RowCount = 8,
+            BackColor = Color.Transparent
         };
-        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 125));
+        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 130));
         layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        for (var index = 0; index < 8; index++)
+        for (var index = 0; index < 7; index++)
         {
-            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, index == 1 ? 64 : 42));
+            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, index == 1 ? 56 : 44));
         }
+        layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
         branchComboBox.DropDownStyle = ComboBoxStyle.DropDownList;
         referenceTextBox.MaxLength = 30;
@@ -73,20 +88,20 @@ public sealed class ShipmentForm : Form
 
         var buttonPanel = new FlowLayoutPanel
         {
-            Dock = DockStyle.Fill,
+            Dock = DockStyle.Bottom,
+            Height = 42,
             FlowDirection = FlowDirection.RightToLeft,
-            WrapContents = false
+            WrapContents = false,
+            BackColor = Color.Transparent,
+            Padding = new Padding(0, AppTheme.SpacingSM, 0, 0)
         };
         saveButton.Text = "Save";
-        saveButton.Width = 100;
+        saveButton.Width = 104;
         saveButton.Height = 34;
-        saveButton.BackColor = UiStyles.SidebarActive;
-        saveButton.ForeColor = Color.White;
-        saveButton.FlatStyle = FlatStyle.Flat;
-        saveButton.FlatAppearance.BorderSize = 0;
+        saveButton.Margin = new Padding(AppTheme.SpacingSM, 0, 0, 0);
         saveButton.Click += SaveButton_Click;
         cancelButton.Text = "Cancel";
-        cancelButton.Width = 100;
+        cancelButton.Width = 104;
         cancelButton.Height = 34;
         cancelButton.DialogResult = DialogResult.Cancel;
         buttonPanel.Controls.Add(saveButton);
@@ -94,9 +109,11 @@ public sealed class ShipmentForm : Form
         layout.Controls.Add(buttonPanel, 0, 7);
         layout.SetColumnSpan(buttonPanel, 2);
 
-        Controls.Add(layout);
+        card.Controls.Add(layout);
+        Controls.Add(card);
         AcceptButton = saveButton;
         CancelButton = cancelButton;
+        ThemeApplier.Apply(this);
     }
 
     private async void ShipmentForm_Load(object? sender, EventArgs e)
@@ -133,7 +150,7 @@ public sealed class ShipmentForm : Form
         }
         catch (Exception ex)
         {
-            MessageBox.Show("Shipment options could not be loaded.\n" + ex.Message, "Shipment Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            Ui.Error("Shipment options could not be loaded.\n" + ex.Message, "Shipment Error");
             DialogResult = DialogResult.Cancel;
         }
     }
@@ -145,9 +162,12 @@ public sealed class ShipmentForm : Form
             Text = labelText,
             AutoSize = true,
             Anchor = AnchorStyles.Left,
+            ForeColor = AppTheme.TextSecondary,
+            BackColor = Color.Transparent,
             Margin = new Padding(0, 8, 0, 0)
         }, 0, row);
         control.Dock = DockStyle.Fill;
+        control.Margin = new Padding(0, 6, 0, 6);
         layout.Controls.Add(control, 1, row);
     }
 
@@ -156,7 +176,7 @@ public sealed class ShipmentForm : Form
         if (branchComboBox.SelectedValue is not int branchId
             || cargoTypeComboBox.SelectedValue is not CargoType cargoType)
         {
-            MessageBox.Show("Select a branch and cargo type.", "Validation Error", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            Ui.Warn("Select a branch and cargo type.", "Validation Error");
             return;
         }
 
@@ -176,22 +196,22 @@ public sealed class ShipmentForm : Form
                 : await service.UpdateAsync(existing.ShipmentId, request);
             if (!result.Success)
             {
-                MessageBox.Show(result.ErrorMessage, "Shipment Error", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                Ui.Warn(result.ErrorMessage, "Shipment Error");
                 return;
             }
             DialogResult = DialogResult.OK;
         }
         catch (ArgumentException ex)
         {
-            MessageBox.Show(ex.Message, "Validation Error", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            Ui.Warn(ex.Message, "Validation Error");
         }
         catch (UnauthorizedAccessException ex)
         {
-            MessageBox.Show(ex.Message, "Access Denied", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            Ui.Warn(ex.Message, "Access Denied");
         }
         catch (Exception ex)
         {
-            MessageBox.Show("The shipment could not be saved.\n" + ex.Message, "Shipment Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            Ui.Error("The shipment could not be saved.\n" + ex.Message, "Shipment Error");
         }
         finally
         {

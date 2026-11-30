@@ -1,5 +1,6 @@
 using FinalProjectFleetLink.Helpers;
 using FinalProjectFleetLink.Services;
+using FinalProjectFleetLink.UI;
 
 namespace FinalProjectFleetLink.Forms;
 
@@ -15,18 +16,42 @@ public sealed class VehicleHistoryForm : Form
         this.vehicleId = vehicleId;
         Text = "Vehicle Maintenance History";
         StartPosition = FormStartPosition.CenterParent;
-        ClientSize = new Size(920, 480);
-        Font = UiStyles.DefaultFont;
+        AutoScaleMode = AutoScaleMode.Dpi;
+        ClientSize = new Size(960, 520);
+        MinimumSize = new Size(800, 420);
+        Font = AppTheme.BodyFont;
+        BackColor = AppTheme.PageBackground;
+        Padding = new Padding(AppTheme.SpacingLG);
         InitializeControls();
         Load += async (_, _) => await LoadHistoryAsync();
     }
 
     private void InitializeControls()
     {
-        var title = new Label { Text = "Vehicle maintenance history", Dock = DockStyle.Top, Height = 36, Font = new Font(UiStyles.DefaultFont, FontStyle.Bold), ForeColor = UiStyles.Text };
+        var headerPanel = new Panel
+        {
+            Dock = DockStyle.Top,
+            Height = 82,
+            BackColor = Color.Transparent
+        };
+        var title = new Label
+        {
+            Text = "Vehicle maintenance history",
+            Dock = DockStyle.Top,
+            Height = 32,
+            Font = AppTheme.TitleFont,
+            ForeColor = AppTheme.TextPrimary,
+            BackColor = Color.Transparent
+        };
         summaryLabel.Dock = DockStyle.Top;
-        summaryLabel.Height = 62;
-        summaryLabel.Padding = new Padding(0, 6, 0, 0);
+        summaryLabel.Height = 46;
+        summaryLabel.Font = AppTheme.BodySmall;
+        summaryLabel.ForeColor = AppTheme.TextSecondary;
+        summaryLabel.BackColor = Color.Transparent;
+        summaryLabel.Padding = new Padding(0, 4, 0, 0);
+        headerPanel.Controls.Add(summaryLabel);
+        headerPanel.Controls.Add(title);
+
         grid.Dock = DockStyle.Fill;
         grid.ReadOnly = true;
         grid.AllowUserToAddRows = false;
@@ -42,9 +67,21 @@ public sealed class VehicleHistoryForm : Form
         AddColumn(nameof(VehicleMaintenanceHistoryItem.Cost), "Cost");
         AddColumn(nameof(VehicleMaintenanceHistoryItem.Notes), "Notes");
         AddColumn(nameof(VehicleMaintenanceHistoryItem.Status), "Status");
-        Controls.Add(grid);
-        Controls.Add(summaryLabel);
-        Controls.Add(title);
+
+        var gridCard = new RoundedCard
+        {
+            Dock = DockStyle.Fill,
+            CardColor = Color.White,
+            BorderColor = AppTheme.BorderDefault,
+            BorderWidth = 1f,
+            BorderRadius = AppTheme.RadiusLarge,
+            Padding = new Padding(AppTheme.SpacingLG)
+        };
+        gridCard.Controls.Add(grid);
+
+        Controls.Add(gridCard);
+        Controls.Add(headerPanel);
+        ThemeApplier.Apply(this);
     }
 
     private async Task LoadHistoryAsync()
@@ -64,7 +101,7 @@ public sealed class VehicleHistoryForm : Form
         }
         catch (Exception ex)
         {
-            MessageBox.Show("Vehicle history could not be loaded.\n" + ex.Message, "Maintenance", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            Ui.Error("Vehicle history could not be loaded.\n" + ex.Message, "Maintenance");
         }
     }
 

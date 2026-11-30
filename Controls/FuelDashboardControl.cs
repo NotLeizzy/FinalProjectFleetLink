@@ -2,6 +2,7 @@ using FinalProjectFleetLink.Helpers;
 using FinalProjectFleetLink.Models;
 using FinalProjectFleetLink.Services;
 using ScottPlot.WinForms;
+using FinalProjectFleetLink.UI;
 
 namespace FinalProjectFleetLink.Controls;
 
@@ -14,13 +15,14 @@ public sealed class FuelDashboardControl : UserControl
     private readonly DataGridView recentGrid = new();
     private readonly DataGridView abnormalGrid = new();
     private readonly FormsPlot costChart = new();
-    private readonly Dictionary<string, Label> values = new();
+    private readonly Dictionary<string, StatCard> values = new();
     private bool loading;
 
     public FuelDashboardControl()
     {
         Dock = DockStyle.Fill;
-        BackColor = UiStyles.ContentBackground;
+        BackColor = AppTheme.PageBackground;
+        DoubleBuffered = true;
         InitializeControls();
         Load += async (_, _) => await LoadDashboardAsync();
     }
@@ -32,19 +34,33 @@ public sealed class FuelDashboardControl : UserControl
             Text = "Fuel & Finance Dashboard",
             Dock = DockStyle.Top,
             Height = 36,
-            Font = new Font(UiStyles.DefaultFont, FontStyle.Bold),
-            ForeColor = UiStyles.Text
+            Font = AppTheme.TitleFont,
+            ForeColor = AppTheme.TextPrimary,
+            BackColor = Color.Transparent
         };
-        var filters = new Panel { Dock = DockStyle.Top, Height = 48 };
-        var branchLabel = new Label { Text = "Branch:", AutoSize = true, Location = new Point(0, 9) };
+        var filters = new Panel
+        {
+            Dock = DockStyle.Top,
+            Height = 48,
+            BackColor = Color.Transparent
+        };
+        var branchLabel = new Label
+        {
+            Text = "Branch:",
+            AutoSize = true,
+            Font = AppTheme.BodyBoldFont,
+            ForeColor = AppTheme.TextSecondary,
+            BackColor = Color.Transparent,
+            Location = new Point(0, 10)
+        };
         branchComboBox.DropDownStyle = ComboBoxStyle.DropDownList;
-        branchComboBox.Width = 210;
-        branchComboBox.Location = new Point(58, 4);
+        branchComboBox.Width = 220;
+        branchComboBox.Location = new Point(62, 5);
         branchComboBox.SelectedIndexChanged += async (_, _) => { if (!loading) await RefreshAsync(); };
-        refreshButton.Text = "Refresh";
-        refreshButton.Width = 95;
-        refreshButton.Height = 30;
-        refreshButton.Location = Session.IsHeadOffice ? new Point(280, 3) : new Point(0, 3);
+        refreshButton.Text = $"{Icons.Refresh} Refresh";
+        refreshButton.Width = 105;
+        refreshButton.Height = 32;
+        refreshButton.Location = Session.IsHeadOffice ? new Point(294, 4) : new Point(0, 4);
         refreshButton.Click += async (_, _) => await RefreshAsync();
         if (!Session.IsHeadOffice)
         {
@@ -54,15 +70,17 @@ public sealed class FuelDashboardControl : UserControl
         filters.Controls.AddRange([branchLabel, branchComboBox, refreshButton]);
 
         cardsPanel.Dock = DockStyle.Top;
-        cardsPanel.Height = 92;
-        cardsPanel.WrapContents = false;
+        cardsPanel.Height = 114;
+        cardsPanel.WrapContents = true;
         cardsPanel.AutoScroll = true;
-        AddCard("Fuel entries today", nameof(FuelDashboardKpis.FuelEntriesToday));
-        AddCard("Liters this month", nameof(FuelDashboardKpis.LitersThisMonth));
-        AddCard("Fuel cost this month", nameof(FuelDashboardKpis.FuelCostThisMonth));
-        AddCard("Avg km/L this month", nameof(FuelDashboardKpis.AverageKmPerLiterThisMonth));
-        AddCard("Abnormal (30 days)", nameof(FuelDashboardKpis.AbnormalLogsLast30Days));
-        AddCard("No log (14 days)", nameof(FuelDashboardKpis.VehiclesWithoutRecentFuel));
+        cardsPanel.BackColor = Color.Transparent;
+        cardsPanel.Padding = new Padding(0, AppTheme.SpacingXS, 0, AppTheme.SpacingSM);
+        AddCard("Fuel entries today", nameof(FuelDashboardKpis.FuelEntriesToday), Icons.Fuel, AppTheme.InfoText);
+        AddCard("Liters this month", nameof(FuelDashboardKpis.LitersThisMonth), Icons.Fuel, AppTheme.NavyMedium);
+        AddCard("Fuel cost this month", nameof(FuelDashboardKpis.FuelCostThisMonth), Icons.Reports, AppTheme.AmberAccent);
+        AddCard("Avg km/L this month", nameof(FuelDashboardKpis.AverageKmPerLiterThisMonth), Icons.Vehicles, AppTheme.SuccessText);
+        AddCard("Abnormal (30 days)", nameof(FuelDashboardKpis.AbnormalLogsLast30Days), Icons.Warning, AppTheme.ErrorText);
+        AddCard("No log (14 days)", nameof(FuelDashboardKpis.VehiclesWithoutRecentFuel), Icons.Info, AppTheme.WarningText);
 
         ConfigureGrid(recentGrid);
         ConfigureGrid(abnormalGrid);
@@ -79,7 +97,7 @@ public sealed class FuelDashboardControl : UserControl
         {
             if (e.RowIndex >= 0 && recentGrid.Rows[e.RowIndex].DataBoundItem is RecentDisplayRow row && row.Abnormal == "Yes")
             {
-                e.CellStyle.BackColor = Color.MistyRose;
+                e.CellStyle.BackColor = AppTheme.ErrorBackground;
             }
         };
 
@@ -95,7 +113,7 @@ public sealed class FuelDashboardControl : UserControl
         {
             if (e.RowIndex >= 0)
             {
-                e.CellStyle.BackColor = Color.MistyRose;
+                e.CellStyle.BackColor = AppTheme.ErrorBackground;
             }
         };
 
@@ -103,24 +121,31 @@ public sealed class FuelDashboardControl : UserControl
         {
             Dock = DockStyle.Fill,
             ColumnCount = 2,
-            RowCount = 2,
-            Padding = new Padding(0, 8, 0, 8)
+            RowCount = 1,
+            BackColor = Color.Transparent,
+            Padding = new Padding(0, AppTheme.SpacingSM, 0, AppTheme.SpacingSM)
         };
         lists.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 55));
         lists.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 45));
-        lists.RowStyles.Add(new RowStyle(SizeType.Absolute, 30));
         lists.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-        lists.Controls.Add(LabelFor("Recent fuel entries (last 10)"), 0, 0);
-        lists.Controls.Add(LabelFor("Abnormal fuel logs (last 10)"), 1, 0);
-        lists.Controls.Add(recentGrid, 0, 1);
-        lists.Controls.Add(abnormalGrid, 1, 1);
 
-        costChart.Dock = DockStyle.Bottom;
-        costChart.Height = 200;
+        var recentCard = RoundedCard.CreateSection("Recent fuel entries (last 10)", recentGrid);
+        recentCard.Margin = new Padding(0, 0, AppTheme.SpacingSM, 0);
+        var abnormalCard = RoundedCard.CreateSection("Abnormal fuel logs (last 10)", abnormalGrid);
+        abnormalCard.Margin = new Padding(AppTheme.SpacingSM, 0, 0, 0);
+
+        lists.Controls.Add(recentCard, 0, 0);
+        lists.Controls.Add(abnormalCard, 1, 0);
+
+        costChart.Dock = DockStyle.Fill;
         costChart.BackColor = Color.White;
+        var chartCard = RoundedCard.CreateSection("Fuel cost per month - last 6 months", costChart);
+        chartCard.Dock = DockStyle.Bottom;
+        chartCard.Height = 235;
+        chartCard.Margin = new Padding(0, AppTheme.SpacingSM, 0, 0);
 
         Controls.Add(lists);
-        Controls.Add(costChart);
+        Controls.Add(chartCard);
         Controls.Add(cardsPanel);
         Controls.Add(filters);
         Controls.Add(title);
@@ -141,7 +166,7 @@ public sealed class FuelDashboardControl : UserControl
         catch (Exception ex)
         {
             loading = false;
-            MessageBox.Show("Fuel dashboard could not be loaded.\n" + ex.Message, "Fuel Dashboard", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            Ui.Error("Fuel dashboard could not be loaded.\n" + ex.Message, "Fuel Dashboard");
         }
     }
 
@@ -163,7 +188,7 @@ public sealed class FuelDashboardControl : UserControl
         }
         catch (Exception ex)
         {
-            MessageBox.Show("Fuel dashboard could not be loaded.\n" + ex.Message, "Fuel Dashboard", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            Ui.Error("Fuel dashboard could not be loaded.\n" + ex.Message, "Fuel Dashboard");
         }
         finally
         {
@@ -173,33 +198,41 @@ public sealed class FuelDashboardControl : UserControl
 
     private void UpdateCards(FuelDashboardKpis kpis)
     {
-        values[nameof(kpis.FuelEntriesToday)].Text = kpis.FuelEntriesToday.ToString("N0");
-        values[nameof(kpis.LitersThisMonth)].Text = $"{kpis.LitersThisMonth:N2} L";
-        values[nameof(kpis.FuelCostThisMonth)].Text = $"₱{kpis.FuelCostThisMonth:N2}";
-        values[nameof(kpis.AverageKmPerLiterThisMonth)].Text = kpis.AverageKmPerLiterThisMonth?.ToString("0.##") ?? "-";
-        values[nameof(kpis.AbnormalLogsLast30Days)].Text = kpis.AbnormalLogsLast30Days.ToString("N0");
-        values[nameof(kpis.VehiclesWithoutRecentFuel)].Text = kpis.VehiclesWithoutRecentFuel.ToString("N0");
+        values[nameof(kpis.FuelEntriesToday)].Value = kpis.FuelEntriesToday.ToString("N0");
+        values[nameof(kpis.LitersThisMonth)].Value = $"{kpis.LitersThisMonth:N2} L";
+        values[nameof(kpis.FuelCostThisMonth)].Value = $"₱{kpis.FuelCostThisMonth:N2}";
+        values[nameof(kpis.AverageKmPerLiterThisMonth)].Value = kpis.AverageKmPerLiterThisMonth?.ToString("0.##") ?? "-";
+        values[nameof(kpis.AbnormalLogsLast30Days)].Value = kpis.AbnormalLogsLast30Days.ToString("N0");
+        values[nameof(kpis.VehiclesWithoutRecentFuel)].Value = kpis.VehiclesWithoutRecentFuel.ToString("N0");
     }
 
     private void UpdateChart(IReadOnlyList<FuelCostMonth> months)
     {
         costChart.Plot.Clear();
-        costChart.Plot.Add.Bars(months.Select((item, index) => new ScottPlot.Bar { Position = index, Value = (double)item.Cost }).ToArray());
+        costChart.Plot.Add.Bars(months.Select((item, index) => new ScottPlot.Bar
+        {
+            Position = index,
+            Value = (double)item.Cost,
+            FillColor = ScottPlot.Color.FromHex("#14507A")
+        }).ToArray());
         costChart.Plot.Axes.Bottom.SetTicks(months.Select((_, index) => (double)index).ToArray(), months.Select(item => item.Month).ToArray());
-        costChart.Plot.Title("Fuel cost per month - last 6 months");
         costChart.Plot.YLabel("Cost (₱)");
         costChart.Plot.Axes.Margins(bottom: 0, top: 0.12);
         costChart.Refresh();
     }
 
-    private void AddCard(string title, string key)
+    private void AddCard(string title, string key, string iconGlyph, Color accentColor)
     {
-        var card = new Panel { Width = 175, Height = 72, BackColor = Color.White, Margin = new Padding(0, 0, 8, 8), Padding = new Padding(10) };
-        card.Controls.Add(new Label { Text = title, Width = 155, Height = 26, ForeColor = Color.DimGray });
-        var value = new Label { Text = "-", Width = 155, Height = 30, Top = 30, Font = new Font(UiStyles.DefaultFont, FontStyle.Bold), ForeColor = UiStyles.Text };
-        card.Controls.Add(value);
+        var card = new StatCard
+        {
+            Title = title,
+            Value = "-",
+            IconGlyph = iconGlyph,
+            AccentColor = accentColor,
+            Size = new Size(194, 94)
+        };
         cardsPanel.Controls.Add(card);
-        values[key] = value;
+        values[key] = card;
     }
 
     private static void ConfigureGrid(DataGridView grid)
@@ -217,15 +250,6 @@ public sealed class FuelDashboardControl : UserControl
 
     private static void AddColumn(DataGridView grid, string header, string property)
         => grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = header, DataPropertyName = property });
-
-    private static Label LabelFor(string text) => new()
-    {
-        Text = text,
-        Dock = DockStyle.Fill,
-        Font = new Font(UiStyles.DefaultFont, FontStyle.Bold),
-        ForeColor = UiStyles.Text,
-        TextAlign = ContentAlignment.MiddleLeft
-    };
 
     private sealed class RecentDisplayRow(FuelDashboardRecentEntry item)
     {

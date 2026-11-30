@@ -1,5 +1,6 @@
 using FinalProjectFleetLink.Helpers;
 using FinalProjectFleetLink.Services;
+using FinalProjectFleetLink.UI;
 
 namespace FinalProjectFleetLink.Forms;
 
@@ -27,25 +28,38 @@ public sealed class BranchForm : Form
         Text = branch is null ? "Add Branch" : "Edit Branch";
         StartPosition = FormStartPosition.CenterParent;
         FormBorderStyle = FormBorderStyle.FixedDialog;
+        AutoScaleMode = AutoScaleMode.Dpi;
         MaximizeBox = false;
         MinimizeBox = false;
-        ClientSize = new Size(480, 270);
-        Font = UiStyles.DefaultFont;
+        ClientSize = new Size(520, 310);
+        Font = AppTheme.BodyFont;
+        BackColor = AppTheme.PageBackground;
+        Padding = new Padding(AppTheme.SpacingLG);
+
+        var card = new RoundedCard
+        {
+            Dock = DockStyle.Fill,
+            CardColor = Color.White,
+            BorderColor = AppTheme.BorderDefault,
+            BorderWidth = 1f,
+            BorderRadius = AppTheme.RadiusLarge,
+            Padding = new Padding(AppTheme.SpacingXL)
+        };
 
         var layout = new TableLayoutPanel
         {
             Dock = DockStyle.Fill,
-            Padding = new Padding(22),
             ColumnCount = 2,
             RowCount = 4,
-            AutoSize = false
+            BackColor = Color.Transparent
         };
-        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 115));
+        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 125));
         layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        for (var index = 0; index < 4; index++)
+        for (var index = 0; index < 3; index++)
         {
-            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 46));
+            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 48));
         }
+        layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
         codeTextBox.CharacterCasing = CharacterCasing.Upper;
         codeTextBox.MaxLength = 10;
@@ -57,25 +71,25 @@ public sealed class BranchForm : Form
         addressTextBox.MaxLength = 200;
         addressTextBox.Text = branch?.Address ?? string.Empty;
 
-        AddField(layout, 0, "BranchCode", codeTextBox);
-        AddField(layout, 1, "BranchName", nameTextBox);
+        AddField(layout, 0, "Branch Code", codeTextBox);
+        AddField(layout, 1, "Branch Name", nameTextBox);
         AddField(layout, 2, "Address", addressTextBox);
 
         var buttonPanel = new FlowLayoutPanel
         {
-            Dock = DockStyle.Fill,
+            Dock = DockStyle.Bottom,
+            Height = 42,
             FlowDirection = FlowDirection.RightToLeft,
-            WrapContents = false
+            WrapContents = false,
+            BackColor = Color.Transparent,
+            Padding = new Padding(0, AppTheme.SpacingSM, 0, 0)
         };
         saveButton.Text = "Save";
-        saveButton.Width = 100;
+        saveButton.Width = 104;
         saveButton.Height = 34;
-        saveButton.BackColor = UiStyles.SidebarActive;
-        saveButton.ForeColor = Color.White;
-        saveButton.FlatStyle = FlatStyle.Flat;
-        saveButton.FlatAppearance.BorderSize = 0;
+        saveButton.Margin = new Padding(AppTheme.SpacingSM, 0, 0, 0);
         cancelButton.Text = "Cancel";
-        cancelButton.Width = 100;
+        cancelButton.Width = 104;
         cancelButton.Height = 34;
         cancelButton.DialogResult = DialogResult.Cancel;
         buttonPanel.Controls.Add(saveButton);
@@ -83,9 +97,11 @@ public sealed class BranchForm : Form
         layout.Controls.Add(buttonPanel, 0, 3);
         layout.SetColumnSpan(buttonPanel, 2);
 
-        Controls.Add(layout);
+        card.Controls.Add(layout);
+        Controls.Add(card);
         AcceptButton = saveButton;
         CancelButton = cancelButton;
+        ThemeApplier.Apply(this);
     }
 
     private static void AddField(TableLayoutPanel layout, int row, string labelText, Control control)
@@ -95,9 +111,12 @@ public sealed class BranchForm : Form
             Text = labelText,
             AutoSize = true,
             Anchor = AnchorStyles.Left,
+            ForeColor = AppTheme.TextSecondary,
+            BackColor = Color.Transparent,
             Margin = new Padding(0, 8, 0, 0)
         }, 0, row);
         control.Dock = DockStyle.Fill;
+        control.Margin = new Padding(0, 6, 0, 6);
         layout.Controls.Add(control, 1, row);
     }
 
@@ -124,19 +143,15 @@ public sealed class BranchForm : Form
         }
         catch (ArgumentException ex)
         {
-            MessageBox.Show(ex.Message, "Validation Error", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            Ui.Warn(ex.Message, "Validation Error");
         }
         catch (UnauthorizedAccessException ex)
         {
-            MessageBox.Show(ex.Message, "Access Denied", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            Ui.Warn(ex.Message, "Access Denied");
         }
         catch (Exception ex)
         {
-            MessageBox.Show(
-                "The branch could not be saved.\n" + ex.Message,
-                "Save Error",
-                MessageBoxButtons.OK,
-                MessageBoxIcon.Error);
+            Ui.Error("The branch could not be saved.\n" + ex.Message, "Save Error");
         }
         finally
         {

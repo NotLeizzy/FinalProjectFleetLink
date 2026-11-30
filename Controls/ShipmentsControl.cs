@@ -2,6 +2,7 @@ using FinalProjectFleetLink.Forms;
 using FinalProjectFleetLink.Helpers;
 using FinalProjectFleetLink.Models;
 using FinalProjectFleetLink.Services;
+using FinalProjectFleetLink.UI;
 
 namespace FinalProjectFleetLink.Controls;
 
@@ -24,88 +25,158 @@ public sealed class ShipmentsControl : UserControl
     public ShipmentsControl()
     {
         Dock = DockStyle.Fill;
-        BackColor = UiStyles.ContentBackground;
+        BackColor = AppTheme.PageBackground;
+        DoubleBuffered = true;
         InitializeControls();
         Load += ShipmentsControl_Load;
     }
 
     private void InitializeControls()
     {
+        var headerPanel = new Panel
+        {
+            Dock = DockStyle.Top,
+            Height = 62,
+            BackColor = Color.Transparent
+        };
         var title = new Label
         {
             Text = "Shipments",
             Dock = DockStyle.Top,
-            Height = 36,
-            Font = new Font(UiStyles.DefaultFont, FontStyle.Bold),
-            ForeColor = UiStyles.Text
+            Height = 32,
+            Font = AppTheme.TitleFont,
+            ForeColor = AppTheme.TextPrimary,
+            BackColor = Color.Transparent
         };
-        var filters = new Panel { Dock = DockStyle.Top, Height = 118 };
-        AddLabel(filters, "Search", 0, 7);
+        var subtitle = new Label
+        {
+            Text = "Create, filter, and manage cargo shipments across branches.",
+            Dock = DockStyle.Top,
+            Height = 22,
+            Font = AppTheme.BodySmall,
+            ForeColor = AppTheme.TextSecondary,
+            BackColor = Color.Transparent
+        };
+        headerPanel.Controls.Add(subtitle);
+        headerPanel.Controls.Add(title);
+
+        var filterCard = new RoundedCard
+        {
+            Dock = DockStyle.Top,
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            CardColor = Color.White,
+            BorderColor = AppTheme.BorderDefault,
+            BorderWidth = 1f,
+            BorderRadius = AppTheme.RadiusLarge,
+            Padding = new Padding(AppTheme.SpacingLG, AppTheme.SpacingMD, AppTheme.SpacingLG, AppTheme.SpacingMD)
+        };
+
+        var filters = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Top,
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            WrapContents = true,
+            BackColor = Color.Transparent,
+            Margin = new Padding(0)
+        };
+
+        AddLabel(filters, "Search");
         searchTextBox.Width = 180;
-        searchTextBox.Location = new Point(55, 2);
+        searchTextBox.PlaceholderText = "Reference, cargo, route";
+        searchTextBox.Margin = new Padding(0, 4, AppTheme.SpacingMD, 6);
         filters.Controls.Add(searchTextBox);
-        AddLabel(filters, "Status", 250, 7);
+
+        AddLabel(filters, "Status");
         statusComboBox.DropDownStyle = ComboBoxStyle.DropDownList;
         statusComboBox.Width = 130;
-        statusComboBox.Location = new Point(300, 2);
+        statusComboBox.Margin = new Padding(0, 4, AppTheme.SpacingMD, 6);
         statusComboBox.DataSource = CreateAllOptionList<ShipmentStatus>();
         statusComboBox.DisplayMember = nameof(EnumFilterOption<ShipmentStatus>.DisplayName);
         filters.Controls.Add(statusComboBox);
-        AddLabel(filters, "Cargo", 455, 7);
+
+        AddLabel(filters, "Cargo");
         cargoTypeComboBox.DropDownStyle = ComboBoxStyle.DropDownList;
         cargoTypeComboBox.Width = 130;
-        cargoTypeComboBox.Location = new Point(500, 2);
+        cargoTypeComboBox.Margin = new Padding(0, 4, AppTheme.SpacingMD, 6);
         cargoTypeComboBox.DataSource = CreateAllOptionList<CargoType>();
         cargoTypeComboBox.DisplayMember = nameof(EnumFilterOption<CargoType>.DisplayName);
         filters.Controls.Add(cargoTypeComboBox);
-        AddLabel(filters, "Branch", 655, 7);
+
+        AddLabel(filters, "Branch");
         branchComboBox.DropDownStyle = ComboBoxStyle.DropDownList;
         branchComboBox.Width = 150;
-        branchComboBox.Location = new Point(705, 2);
+        branchComboBox.Margin = new Padding(0, 4, AppTheme.SpacingMD, 6);
         filters.Controls.Add(branchComboBox);
-        AddLabel(filters, "Created from", 0, 48);
-        ConfigureDatePicker(fromPicker, new Point(90, 43), DateTime.Today.AddMonths(-1));
+
+        AddLabel(filters, "Created from");
+        ConfigureDatePicker(fromPicker, DateTime.Today.AddMonths(-1));
         filters.Controls.Add(fromPicker);
-        AddLabel(filters, "to", 220, 48);
-        ConfigureDatePicker(toPicker, new Point(245, 43), DateTime.Today);
+
+        AddLabel(filters, "to");
+        ConfigureDatePicker(toPicker, DateTime.Today);
         filters.Controls.Add(toPicker);
-        ConfigureButton(applyButton, "Apply", 375, 42, 90);
+
+        ConfigureButton(applyButton, "Apply", 88);
         filters.Controls.Add(applyButton);
-        ConfigureButton(addButton, "Add", 0, 82, 90);
-        ConfigureButton(editButton, "Edit", 100, 82, 90);
-        ConfigureButton(cancelShipmentButton, "Cancel Shipment", 200, 82, 135);
+
+        ConfigureButton(addButton, $"{Icons.Add} Add", 96, isPrimary: true);
+        ConfigureButton(editButton, $"{Icons.Edit} Edit", 96);
+        ConfigureButton(cancelShipmentButton, "Cancel Shipment", 140);
         filters.Controls.AddRange([addButton, editButton, cancelShipmentButton]);
+
         applyButton.Click += async (_, _) => await LoadShipmentsAsync();
         addButton.Click += AddButton_Click;
         editButton.Click += EditButton_Click;
         cancelShipmentButton.Click += CancelShipmentButton_Click;
 
+        filterCard.Controls.Add(filters);
+
+        var spacer = new Panel { Dock = DockStyle.Top, Height = AppTheme.SpacingMD, BackColor = Color.Transparent };
+
         ConfigureGrid();
-        Controls.Add(grid);
-        Controls.Add(filters);
-        Controls.Add(title);
+        var gridCard = new RoundedCard
+        {
+            Dock = DockStyle.Fill,
+            CardColor = Color.White,
+            BorderColor = AppTheme.BorderDefault,
+            BorderWidth = 1f,
+            BorderRadius = AppTheme.RadiusLarge,
+            Padding = new Padding(AppTheme.SpacingLG)
+        };
+        gridCard.Controls.Add(grid);
+
+        Controls.Add(gridCard);
+        Controls.Add(spacer);
+        Controls.Add(filterCard);
+        Controls.Add(headerPanel);
     }
 
-    private static void AddLabel(Control parent, string text, int left, int top) => parent.Controls.Add(new Label { Text = text, AutoSize = true, Location = new Point(left, top) });
+    private static void AddLabel(Control parent, string text) => parent.Controls.Add(new Label
+    {
+        Text = text,
+        AutoSize = true,
+        ForeColor = AppTheme.TextSecondary,
+        BackColor = Color.Transparent,
+        Margin = new Padding(0, 8, 4, 6)
+    });
 
-    private static void ConfigureDatePicker(DateTimePicker picker, Point location, DateTime value)
+    private static void ConfigureDatePicker(DateTimePicker picker, DateTime value)
     {
         picker.Format = DateTimePickerFormat.Short;
-        picker.Width = 105;
-        picker.Location = location;
+        picker.Width = 110;
+        picker.Margin = new Padding(0, 4, AppTheme.SpacingMD, 6);
         picker.Value = value;
     }
 
-    private static void ConfigureButton(Button button, string text, int left, int top, int width)
+    private static void ConfigureButton(Button button, string text, int width, bool isPrimary = false)
     {
         button.Text = text;
         button.Width = width;
-        button.Height = 30;
-        button.Location = new Point(left, top);
-        button.BackColor = UiStyles.SidebarActive;
-        button.ForeColor = Color.White;
-        button.FlatStyle = FlatStyle.Flat;
-        button.FlatAppearance.BorderSize = 0;
+        button.Height = 32;
+        button.Margin = new Padding(0, 2, AppTheme.SpacingSM, 2);
+        if (isPrimary) button.Tag = "primary";
     }
 
     private void ConfigureGrid()
@@ -137,7 +208,7 @@ public sealed class ShipmentsControl : UserControl
         }
         catch (Exception ex)
         {
-            MessageBox.Show("Shipment filters could not be loaded.\n" + ex.Message, "Shipment Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            Ui.Error("Shipment filters could not be loaded.\n" + ex.Message, "Shipment Error");
         }
         finally
         {
@@ -171,7 +242,7 @@ public sealed class ShipmentsControl : UserControl
         }
         catch (Exception ex)
         {
-            MessageBox.Show("Shipments could not be loaded.\n" + ex.Message, "Shipment Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            Ui.Error("Shipments could not be loaded.\n" + ex.Message, "Shipment Error");
         }
         finally
         {
@@ -196,7 +267,7 @@ public sealed class ShipmentsControl : UserControl
         }
         if (row.Status != ShipmentStatus.Pending)
         {
-            MessageBox.Show("Only Pending shipments can be edited.", "Shipment", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            Ui.Warn("Only Pending shipments can be edited.", "Shipment");
             return;
         }
         var shipment = await service.GetByIdAsync(row.ShipmentId);
@@ -219,17 +290,17 @@ public sealed class ShipmentsControl : UserControl
         }
         if (row.Status != ShipmentStatus.Pending)
         {
-            MessageBox.Show("Only Pending shipments can be cancelled.", "Shipment", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            Ui.Warn("Only Pending shipments can be cancelled.", "Shipment");
             return;
         }
-        if (MessageBox.Show("Cancel the selected shipment?", "Confirm Cancellation", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes)
+        if (Ui.Confirm("Cancel the selected shipment?", "Confirm Cancellation") != DialogResult.Yes)
         {
             return;
         }
         var result = await service.CancelAsync(row.ShipmentId);
         if (!result.Success)
         {
-            MessageBox.Show(result.ErrorMessage, "Shipment", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            Ui.Warn(result.ErrorMessage, "Shipment");
             return;
         }
         await LoadShipmentsAsync();

@@ -120,6 +120,38 @@ namespace FinalProjectFleetLink.UI
             path.CloseFigure();
             return path;
         }
+
+        /// <summary>
+        /// Wraps a section header and body control (e.g. DataGridView or chart) in a styled white RoundedCard.
+        /// </summary>
+        public static RoundedCard CreateSection(string title, Control content)
+        {
+            var card = new RoundedCard
+            {
+                Dock = DockStyle.Fill,
+                CardColor = Color.White,
+                BorderColor = AppTheme.BorderDefault,
+                BorderWidth = 1f,
+                BorderRadius = AppTheme.RadiusLarge,
+                Padding = new Padding(AppTheme.SpacingLG)
+            };
+
+            var header = new Label
+            {
+                Text = title,
+                Dock = DockStyle.Top,
+                Height = 32,
+                Font = AppTheme.SectionFont,
+                ForeColor = AppTheme.TextPrimary,
+                BackColor = Color.Transparent,
+                TextAlign = ContentAlignment.MiddleLeft
+            };
+
+            content.Dock = DockStyle.Fill;
+            card.Controls.Add(content);
+            card.Controls.Add(header);
+            return card;
+        }
     }
 
     /// <summary>

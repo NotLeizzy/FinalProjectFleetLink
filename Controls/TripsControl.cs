@@ -2,6 +2,7 @@ using FinalProjectFleetLink.Forms;
 using FinalProjectFleetLink.Helpers;
 using FinalProjectFleetLink.Models;
 using FinalProjectFleetLink.Services;
+using FinalProjectFleetLink.UI;
 
 namespace FinalProjectFleetLink.Controls;
 
@@ -29,26 +30,140 @@ public sealed class TripsControl : UserControl
 
     public TripsControl()
     {
-        Dock = DockStyle.Fill; BackColor = UiStyles.ContentBackground; InitializeControls(); Load += TripsControl_Load;
+        Dock = DockStyle.Fill;
+        BackColor = AppTheme.PageBackground;
+        DoubleBuffered = true;
+        InitializeControls();
+        Load += TripsControl_Load;
     }
 
     private void InitializeControls()
     {
-        var title = new Label { Text = "Trips", Dock = DockStyle.Top, Height = 36, Font = new Font(UiStyles.DefaultFont, FontStyle.Bold), ForeColor = UiStyles.Text };
-        var filters = new Panel { Dock = DockStyle.Top, Height = 118 };
-        AddLabel(filters, "Status", 0, 7); ConfigureEnumFilter(statusComboBox, 55, 2, CreateAll<TripStatus>()); filters.Controls.Add(statusComboBox);
-        AddLabel(filters, "From", 215, 7); ConfigureDate(fromPicker, new Point(255, 2), DateTime.Today); filters.Controls.Add(fromPicker);
-        AddLabel(filters, "To", 375, 7); ConfigureDate(toPicker, new Point(405, 2), DateTime.Today); filters.Controls.Add(toPicker);
-        AddLabel(filters, "Vehicle", 530, 7); vehicleComboBox.DropDownStyle = ComboBoxStyle.DropDownList; vehicleComboBox.Width = 130; vehicleComboBox.Location = new Point(585, 2); filters.Controls.Add(vehicleComboBox);
-        AddLabel(filters, "Branch", 735, 7); branchComboBox.DropDownStyle = ComboBoxStyle.DropDownList; branchComboBox.Width = 140; branchComboBox.Location = new Point(785, 2); filters.Controls.Add(branchComboBox);
-        completedCancelledCheckBox.Text = "Show completed/cancelled"; completedCancelledCheckBox.AutoSize = true; completedCancelledCheckBox.Location = new Point(0, 45); filters.Controls.Add(completedCancelledCheckBox);
-        ConfigureButton(applyButton, "Apply", 180, 41, 90); ConfigureButton(newButton, "New Trip", 0, 82, 95); ConfigureButton(editButton, "Edit", 105, 82, 90); ConfigureButton(cancelButton, "Cancel Trip", 200, 82, 105); ConfigureButton(manageShipmentsButton, "Manage Shipments", 315, 82, 135); ConfigureButton(dispatchButton, "Dispatch", 460, 82, 95); ConfigureButton(updateStatusButton, "Update Status", 565, 82, 110);
+        var headerPanel = new Panel
+        {
+            Dock = DockStyle.Top,
+            Height = 62,
+            BackColor = Color.Transparent
+        };
+        var title = new Label
+        {
+            Text = "Trips",
+            Dock = DockStyle.Top,
+            Height = 32,
+            Font = AppTheme.TitleFont,
+            ForeColor = AppTheme.TextPrimary,
+            BackColor = Color.Transparent
+        };
+        var subtitle = new Label
+        {
+            Text = "Schedule trips, manage shipment loads, dispatch, and update trip progress.",
+            Dock = DockStyle.Top,
+            Height = 22,
+            Font = AppTheme.BodySmall,
+            ForeColor = AppTheme.TextSecondary,
+            BackColor = Color.Transparent
+        };
+        headerPanel.Controls.Add(subtitle);
+        headerPanel.Controls.Add(title);
+
+        var filterCard = new RoundedCard
+        {
+            Dock = DockStyle.Top,
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            CardColor = Color.White,
+            BorderColor = AppTheme.BorderDefault,
+            BorderWidth = 1f,
+            BorderRadius = AppTheme.RadiusLarge,
+            Padding = new Padding(AppTheme.SpacingLG, AppTheme.SpacingMD, AppTheme.SpacingLG, AppTheme.SpacingMD)
+        };
+
+        var filters = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Top,
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            WrapContents = true,
+            BackColor = Color.Transparent,
+            Margin = new Padding(0)
+        };
+
+        AddLabel(filters, "Status");
+        ConfigureEnumFilter(statusComboBox, CreateAll<TripStatus>());
+        filters.Controls.Add(statusComboBox);
+
+        AddLabel(filters, "From");
+        ConfigureDate(fromPicker, DateTime.Today);
+        filters.Controls.Add(fromPicker);
+
+        AddLabel(filters, "To");
+        ConfigureDate(toPicker, DateTime.Today);
+        filters.Controls.Add(toPicker);
+
+        AddLabel(filters, "Vehicle");
+        vehicleComboBox.DropDownStyle = ComboBoxStyle.DropDownList;
+        vehicleComboBox.Width = 135;
+        vehicleComboBox.Margin = new Padding(0, 4, AppTheme.SpacingMD, 6);
+        filters.Controls.Add(vehicleComboBox);
+
+        AddLabel(filters, "Branch");
+        branchComboBox.DropDownStyle = ComboBoxStyle.DropDownList;
+        branchComboBox.Width = 145;
+        branchComboBox.Margin = new Padding(0, 4, AppTheme.SpacingMD, 6);
+        filters.Controls.Add(branchComboBox);
+
+        completedCancelledCheckBox.Text = "Show completed/cancelled";
+        completedCancelledCheckBox.AutoSize = true;
+        completedCancelledCheckBox.Margin = new Padding(0, 8, AppTheme.SpacingMD, 6);
+        filters.Controls.Add(completedCancelledCheckBox);
+
+        ConfigureButton(applyButton, "Apply", 88);
+        ConfigureButton(newButton, $"{Icons.Add} New Trip", 108, isPrimary: true);
+        ConfigureButton(editButton, $"{Icons.Edit} Edit", 92);
+        ConfigureButton(cancelButton, "Cancel Trip", 110);
+        ConfigureButton(manageShipmentsButton, $"{Icons.Shipments} Manage Shipments", 154);
+        ConfigureButton(dispatchButton, $"{Icons.Dispatch} Dispatch", 108);
+        ConfigureButton(updateStatusButton, "Update Status", 122);
         filters.Controls.AddRange([applyButton, newButton, editButton, cancelButton, manageShipmentsButton, dispatchButton, updateStatusButton]);
-        applyButton.Click += async (_, _) => await LoadTripsAsync(); newButton.Click += NewButton_Click; editButton.Click += EditButton_Click; cancelButton.Click += CancelButton_Click; manageShipmentsButton.Click += ManageShipmentsButton_Click; dispatchButton.Click += DispatchButton_Click; updateStatusButton.Click += UpdateStatusButton_Click;
+
+        applyButton.Click += async (_, _) => await LoadTripsAsync();
+        newButton.Click += NewButton_Click;
+        editButton.Click += EditButton_Click;
+        cancelButton.Click += CancelButton_Click;
+        manageShipmentsButton.Click += ManageShipmentsButton_Click;
+        dispatchButton.Click += DispatchButton_Click;
+        updateStatusButton.Click += UpdateStatusButton_Click;
+
+        filterCard.Controls.Add(filters);
+
+        var topSpacer = new Panel { Dock = DockStyle.Top, Height = AppTheme.SpacingMD, BackColor = Color.Transparent };
+        var bottomSpacer = new Panel { Dock = DockStyle.Bottom, Height = AppTheme.SpacingMD, BackColor = Color.Transparent };
+
         ConfigureGrid();
         ConfigureDetails();
         grid.SelectionChanged += async (_, _) => await LoadSelectedDetailsAsync();
-        Controls.Add(grid); Controls.Add(detailsBox); Controls.Add(filters); Controls.Add(title);
+
+        var gridCard = new RoundedCard
+        {
+            Dock = DockStyle.Fill,
+            CardColor = Color.White,
+            BorderColor = AppTheme.BorderDefault,
+            BorderWidth = 1f,
+            BorderRadius = AppTheme.RadiusLarge,
+            Padding = new Padding(AppTheme.SpacingLG)
+        };
+        gridCard.Controls.Add(grid);
+
+        var detailsCard = RoundedCard.CreateSection("Trip details", detailsBox);
+        detailsCard.Dock = DockStyle.Bottom;
+        detailsCard.Height = 225;
+
+        Controls.Add(gridCard);
+        Controls.Add(bottomSpacer);
+        Controls.Add(detailsCard);
+        Controls.Add(topSpacer);
+        Controls.Add(filterCard);
+        Controls.Add(headerPanel);
     }
 
     private async void TripsControl_Load(object? sender, EventArgs e)
@@ -56,11 +171,17 @@ public sealed class TripsControl : UserControl
         try
         {
             loading = true;
-            var branches = await lookupService.GetActiveBranchesAsync(); branchComboBox.DataSource = branches.Select(item => new BranchOption(item.BranchId, item.BranchName)).Prepend(new BranchOption(null, "All branches")).ToList(); branchComboBox.DisplayMember = nameof(BranchOption.DisplayName); branchComboBox.ValueMember = nameof(BranchOption.BranchId);
-            var vehicles = await lookupService.GetAvailableVehiclesAsync(Session.IsHeadOffice ? null : Session.CurrentUser!.BranchId); vehicleComboBox.DataSource = vehicles.Select(item => new VehicleOption(item.VehicleId, item.PlateNo)).Prepend(new VehicleOption(null, "All vehicles")).ToList(); vehicleComboBox.DisplayMember = nameof(VehicleOption.DisplayName); vehicleComboBox.ValueMember = nameof(VehicleOption.VehicleId);
+            var branches = await lookupService.GetActiveBranchesAsync();
+            branchComboBox.DataSource = branches.Select(item => new BranchOption(item.BranchId, item.BranchName)).Prepend(new BranchOption(null, "All branches")).ToList();
+            branchComboBox.DisplayMember = nameof(BranchOption.DisplayName);
+            branchComboBox.ValueMember = nameof(BranchOption.BranchId);
+            var vehicles = await lookupService.GetAvailableVehiclesAsync(Session.IsHeadOffice ? null : Session.CurrentUser!.BranchId);
+            vehicleComboBox.DataSource = vehicles.Select(item => new VehicleOption(item.VehicleId, item.PlateNo)).Prepend(new VehicleOption(null, "All vehicles")).ToList();
+            vehicleComboBox.DisplayMember = nameof(VehicleOption.DisplayName);
+            vehicleComboBox.ValueMember = nameof(VehicleOption.VehicleId);
             await LoadTripsAsync();
         }
-        catch (Exception ex) { MessageBox.Show("Trip filters could not be loaded.\n" + ex.Message, "Trip Error", MessageBoxButtons.OK, MessageBoxIcon.Error); }
+        catch (Exception ex) { Ui.Error("Trip filters could not be loaded.\n" + ex.Message, "Trip Error"); }
         finally { loading = false; }
     }
 
@@ -73,7 +194,7 @@ public sealed class TripsControl : UserControl
             : null;
         applyButton.Enabled = false;
         try { var rows = await service.GetTripsAsync(status, fromPicker.Value.Date, toPicker.Value.Date, vehicle.VehicleId, branch.BranchId, completedCancelledCheckBox.Checked); grid.DataSource = rows.Select(row => new TripDisplayRow(row)).ToList(); await LoadSelectedDetailsAsync(); }
-        catch (Exception ex) { MessageBox.Show("Trips could not be loaded.\n" + ex.Message, "Trip Error", MessageBoxButtons.OK, MessageBoxIcon.Error); }
+        catch (Exception ex) { Ui.Error("Trips could not be loaded.\n" + ex.Message, "Trip Error"); }
         finally { applyButton.Enabled = true; }
     }
 
@@ -120,12 +241,12 @@ public sealed class TripsControl : UserControl
 
     private void ConfigureDetails()
     {
-        detailsBox.Dock = DockStyle.Bottom;
-        detailsBox.Height = 205;
+        detailsBox.Dock = DockStyle.Fill;
         detailsBox.ReadOnly = true;
-        detailsBox.BackColor = Color.White;
-        detailsBox.BorderStyle = BorderStyle.FixedSingle;
-        detailsBox.Font = UiStyles.DefaultFont;
+        detailsBox.BackColor = AppTheme.SurfaceBackground;
+        detailsBox.ForeColor = AppTheme.TextPrimary;
+        detailsBox.BorderStyle = BorderStyle.None;
+        detailsBox.Font = AppTheme.BodyFont;
         detailsBox.ScrollBars = RichTextBoxScrollBars.Vertical;
     }
 
@@ -162,8 +283,8 @@ public sealed class TripsControl : UserControl
     private async void CancelButton_Click(object? sender, EventArgs e)
     {
         if (grid.CurrentRow?.DataBoundItem is not TripDisplayRow row || (row.Status != TripStatus.Scheduled && row.Status != TripStatus.Dispatched)) return;
-        if (MessageBox.Show("Cancel the selected trip? Shipments will return to Pending.", "Confirm Cancellation", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) return;
-        var result = await service.CancelAsync(row.TripId); if (!result.Success) MessageBox.Show(result.ErrorMessage, "Trip Error", MessageBoxButtons.OK, MessageBoxIcon.Warning); else await LoadTripsAsync();
+        if (Ui.Confirm("Cancel the selected trip? Shipments will return to Pending.", "Confirm Cancellation") != DialogResult.Yes) return;
+        var result = await service.CancelAsync(row.TripId); if (!result.Success) Ui.Warn(result.ErrorMessage, "Trip Error"); else await LoadTripsAsync();
     }
 
     private async void DispatchButton_Click(object? sender, EventArgs e)
@@ -180,11 +301,11 @@ public sealed class TripsControl : UserControl
     }
 
     private void ConfigureGrid() { grid.Dock = DockStyle.Fill; grid.ReadOnly = true; grid.AllowUserToAddRows = false; grid.AllowUserToDeleteRows = false; grid.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill; grid.SelectionMode = DataGridViewSelectionMode.FullRowSelect; grid.MultiSelect = false; grid.RowHeadersVisible = false; grid.BackgroundColor = Color.White; grid.BorderStyle = BorderStyle.None; }
-    private static void AddLabel(Control parent, string text, int left, int top) => parent.Controls.Add(new Label { Text = text, AutoSize = true, Location = new Point(left, top) });
-    private static void ConfigureEnumFilter<TEnum>(ComboBox combo, int left, int top, List<EnumOption<TEnum>> options) where TEnum : struct, Enum { combo.DropDownStyle = ComboBoxStyle.DropDownList; combo.Width = 130; combo.Location = new Point(left, top); combo.DataSource = options; combo.DisplayMember = nameof(EnumOption<TEnum>.DisplayName); }
+    private static void AddLabel(Control parent, string text) => parent.Controls.Add(new Label { Text = text, AutoSize = true, ForeColor = AppTheme.TextSecondary, BackColor = Color.Transparent, Margin = new Padding(0, 8, 4, 6) });
+    private static void ConfigureEnumFilter<TEnum>(ComboBox combo, List<EnumOption<TEnum>> options) where TEnum : struct, Enum { combo.DropDownStyle = ComboBoxStyle.DropDownList; combo.Width = 130; combo.Margin = new Padding(0, 4, AppTheme.SpacingMD, 6); combo.DataSource = options; combo.DisplayMember = nameof(EnumOption<TEnum>.DisplayName); }
     private static List<EnumOption<TEnum>> CreateAll<TEnum>() where TEnum : struct, Enum => [new(default, "All"), .. Enum.GetValues<TEnum>().Select(value => new EnumOption<TEnum>(value, EnumDisplay.ToDisplayName(value)))];
-    private static void ConfigureDate(DateTimePicker picker, Point location, DateTime value) { picker.Format = DateTimePickerFormat.Short; picker.Width = 105; picker.Location = location; picker.Value = value; }
-    private static void ConfigureButton(Button button, string text, int left, int top, int width) { button.Text = text; button.Width = width; button.Height = 30; button.Location = new Point(left, top); button.BackColor = UiStyles.SidebarActive; button.ForeColor = Color.White; button.FlatStyle = FlatStyle.Flat; button.FlatAppearance.BorderSize = 0; }
+    private static void ConfigureDate(DateTimePicker picker, DateTime value) { picker.Format = DateTimePickerFormat.Short; picker.Width = 110; picker.Margin = new Padding(0, 4, AppTheme.SpacingMD, 6); picker.Value = value; }
+    private static void ConfigureButton(Button button, string text, int width, bool isPrimary = false) { button.Text = text; button.Width = width; button.Height = 32; button.Margin = new Padding(0, 2, AppTheme.SpacingSM, 2); if (isPrimary) button.Tag = "primary"; }
     private sealed record BranchOption(int? BranchId, string DisplayName); private sealed record VehicleOption(int? VehicleId, string DisplayName);
     private sealed class TripDisplayRow { public int TripId { get; } public string Vehicle { get; } public string Driver { get; } public string Origin { get; } public string Destination { get; } public string Departure { get; } public string Arrival { get; } public string Shipments { get; } public string WeightCapacity { get; } public TripStatus Status { get; } public string OriginBranch { get; } public TripDisplayRow(TripListItem row) { TripId = row.TripId; Vehicle = row.VehiclePlate; Driver = row.DriverName; Origin = row.Origin; Destination = row.Destination; Departure = row.PlannedDeparture.ToString("yyyy-MM-dd HH:mm"); Arrival = row.PlannedArrival.ToString("yyyy-MM-dd HH:mm"); Shipments = row.ShipmentCount.ToString(); WeightCapacity = $"{row.TotalWeightKg:N0} / {row.VehicleCapacityKg:N0} kg"; Status = row.Status; OriginBranch = row.OriginBranch; } }
 }

@@ -2,6 +2,7 @@ using FinalProjectFleetLink.Forms;
 using FinalProjectFleetLink.Helpers;
 using FinalProjectFleetLink.Models;
 using FinalProjectFleetLink.Services;
+using FinalProjectFleetLink.UI;
 
 namespace FinalProjectFleetLink.Controls;
 
@@ -25,18 +26,66 @@ public sealed class FuelMonitorControl : UserControl
     public FuelMonitorControl()
     {
         Dock = DockStyle.Fill;
-        BackColor = UiStyles.ContentBackground;
+        BackColor = AppTheme.PageBackground;
+        DoubleBuffered = true;
         InitializeControls();
         Load += FuelMonitorControl_Load;
     }
 
     private void InitializeControls()
     {
-        var title = new Label { Text = "Fuel Monitor", Dock = DockStyle.Top, Height = 36, Font = new Font(UiStyles.DefaultFont, FontStyle.Bold), ForeColor = UiStyles.Text };
-        var filters = new Panel { Dock = DockStyle.Top, Height = 90 };
-        var branchLabel = new Label { Text = "Branch", AutoSize = true, Location = new Point(0, 6) };
+        var headerPanel = new Panel
+        {
+            Dock = DockStyle.Top,
+            Height = 62,
+            BackColor = Color.Transparent
+        };
+        var title = new Label
+        {
+            Text = "Fuel Monitor",
+            Dock = DockStyle.Top,
+            Height = 32,
+            Font = AppTheme.TitleFont,
+            ForeColor = AppTheme.TextPrimary,
+            BackColor = Color.Transparent
+        };
+        var subtitle = new Label
+        {
+            Text = "Track fuel consumption, abnormal efficiency flags, and vehicle fuel history.",
+            Dock = DockStyle.Top,
+            Height = 22,
+            Font = AppTheme.BodySmall,
+            ForeColor = AppTheme.TextSecondary,
+            BackColor = Color.Transparent
+        };
+        headerPanel.Controls.Add(subtitle);
+        headerPanel.Controls.Add(title);
+
+        var filterCard = new RoundedCard
+        {
+            Dock = DockStyle.Top,
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            CardColor = Color.White,
+            BorderColor = AppTheme.BorderDefault,
+            BorderWidth = 1f,
+            BorderRadius = AppTheme.RadiusLarge,
+            Padding = new Padding(AppTheme.SpacingLG, AppTheme.SpacingMD, AppTheme.SpacingLG, AppTheme.SpacingMD)
+        };
+
+        var filters = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Top,
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            WrapContents = true,
+            BackColor = Color.Transparent,
+            Margin = new Padding(0)
+        };
+
+        var branchLabel = CreateFilterLabel("Branch");
         filters.Controls.Add(branchLabel);
-        ConfigureCombo(branchComboBox, 50, 2, 150);
+        ConfigureCombo(branchComboBox, 150);
         branchComboBox.SelectedIndexChanged += async (_, _) => { if (!loading) await LoadVehiclesAndDataAsync(); };
         filters.Controls.Add(branchComboBox);
         if (!Session.IsHeadOffice)
@@ -44,18 +93,39 @@ public sealed class FuelMonitorControl : UserControl
             branchLabel.Visible = false;
             branchComboBox.Visible = false;
         }
-        AddLabel(filters, "Vehicle", 215, 6);
-        ConfigureCombo(vehicleComboBox, 270, 2, 130);
+
+        filters.Controls.Add(CreateFilterLabel("Vehicle"));
+        ConfigureCombo(vehicleComboBox, 130);
         vehicleComboBox.SelectedIndexChanged += async (_, _) => { if (!loading) await LoadTripsAndDataAsync(); };
         filters.Controls.Add(vehicleComboBox);
-        AddLabel(filters, "Trip", 415, 6);
-        ConfigureCombo(tripComboBox, 450, 2, 150);
+
+        filters.Controls.Add(CreateFilterLabel("Trip"));
+        ConfigureCombo(tripComboBox, 150);
         filters.Controls.Add(tripComboBox);
-        AddLabel(filters, "From", 615, 6); ConfigureDatePicker(fromPicker, new Point(655, 2), DateTime.Today.AddDays(-30)); filters.Controls.Add(fromPicker);
-        AddLabel(filters, "To", 770, 6); ConfigureDatePicker(toPicker, new Point(800, 2), DateTime.Today); filters.Controls.Add(toPicker);
-        abnormalOnlyCheckBox.Text = "Abnormal only"; abnormalOnlyCheckBox.AutoSize = true; abnormalOnlyCheckBox.Location = new Point(0, 42); filters.Controls.Add(abnormalOnlyCheckBox);
-        applyButton.Text = "Apply"; applyButton.Width = 85; applyButton.Height = 30; applyButton.Location = new Point(120, 38); applyButton.Click += async (_, _) => await LoadDataAsync(); filters.Controls.Add(applyButton);
-        ConfigureActionButton(recordButton, "Record Fuel", 215, 38); ConfigureActionButton(editButton, "Edit", 325, 38); ConfigureActionButton(historyButton, "Vehicle History", 435, 38);
+
+        filters.Controls.Add(CreateFilterLabel("From"));
+        ConfigureDatePicker(fromPicker, DateTime.Today.AddDays(-30));
+        filters.Controls.Add(fromPicker);
+
+        filters.Controls.Add(CreateFilterLabel("To"));
+        ConfigureDatePicker(toPicker, DateTime.Today);
+        filters.Controls.Add(toPicker);
+
+        abnormalOnlyCheckBox.Text = "Abnormal only";
+        abnormalOnlyCheckBox.AutoSize = true;
+        abnormalOnlyCheckBox.Margin = new Padding(0, 8, AppTheme.SpacingMD, 4);
+        filters.Controls.Add(abnormalOnlyCheckBox);
+
+        applyButton.Text = "Apply";
+        applyButton.Width = 88;
+        applyButton.Height = 32;
+        applyButton.Margin = new Padding(0, 2, AppTheme.SpacingSM, 2);
+        applyButton.Click += async (_, _) => await LoadDataAsync();
+        filters.Controls.Add(applyButton);
+
+        ConfigureActionButton(recordButton, $"{Icons.Add} Record Fuel", isPrimary: true);
+        ConfigureActionButton(editButton, $"{Icons.Edit} Edit");
+        ConfigureActionButton(historyButton, $"{Icons.Reports} Vehicle History");
         if (Session.CurrentUser is not null && Permissions.GetAccessLevel(Session.CurrentUser.Role, Module.FuelMonitor) == AccessLevel.Full)
         {
             recordButton.Click += RecordButton_Click;
@@ -64,29 +134,107 @@ public sealed class FuelMonitorControl : UserControl
         }
         historyButton.Click += HistoryButton_Click;
         filters.Controls.Add(historyButton);
-        summaryLabel.Dock = DockStyle.Bottom; summaryLabel.Height = 34; summaryLabel.Padding = new Padding(5); summaryLabel.BackColor = Color.White;
+        filterCard.Controls.Add(filters);
+
+        var topSpacer = new Panel { Dock = DockStyle.Top, Height = AppTheme.SpacingMD, BackColor = Color.Transparent };
+        var bottomSpacer = new Panel { Dock = DockStyle.Bottom, Height = AppTheme.SpacingMD, BackColor = Color.Transparent };
+
+        var summaryCard = new RoundedCard
+        {
+            Dock = DockStyle.Bottom,
+            Height = 46,
+            CardColor = Color.White,
+            BorderColor = AppTheme.BorderDefault,
+            BorderWidth = 1f,
+            BorderRadius = AppTheme.RadiusLarge,
+            Padding = new Padding(AppTheme.SpacingLG, 0, AppTheme.SpacingLG, 0)
+        };
+        summaryLabel.Dock = DockStyle.Fill;
+        summaryLabel.TextAlign = ContentAlignment.MiddleLeft;
+        summaryLabel.Font = AppTheme.BodyBoldFont;
+        summaryLabel.ForeColor = AppTheme.TextPrimary;
+        summaryLabel.BackColor = Color.Transparent;
+        summaryCard.Controls.Add(summaryLabel);
+
         ConfigureGrid();
-        Controls.Add(grid); Controls.Add(summaryLabel); Controls.Add(filters); Controls.Add(title);
+        var gridCard = new RoundedCard
+        {
+            Dock = DockStyle.Fill,
+            CardColor = Color.White,
+            BorderColor = AppTheme.BorderDefault,
+            BorderWidth = 1f,
+            BorderRadius = AppTheme.RadiusLarge,
+            Padding = new Padding(AppTheme.SpacingLG)
+        };
+        gridCard.Controls.Add(grid);
+
+        Controls.Add(gridCard);
+        Controls.Add(bottomSpacer);
+        Controls.Add(summaryCard);
+        Controls.Add(topSpacer);
+        Controls.Add(filterCard);
+        Controls.Add(headerPanel);
     }
 
-    private static void ConfigureCombo(ComboBox combo, int left, int top, int width)
+    private static Label CreateFilterLabel(string text) => new()
     {
-        combo.DropDownStyle = ComboBoxStyle.DropDownList; combo.Width = width; combo.Location = new Point(left, top);
-    }
+        Text = text,
+        AutoSize = true,
+        ForeColor = AppTheme.TextSecondary,
+        BackColor = Color.Transparent,
+        Margin = new Padding(0, 8, 4, 6)
+    };
 
-    private static void ConfigureActionButton(Button button, string text, int left, int top)
+    private static void ConfigureCombo(ComboBox combo, int width)
     {
-        button.Text = text; button.Width = text == "Vehicle History" ? 125 : 100; button.Height = 30; button.Location = new Point(left, top);
+        combo.DropDownStyle = ComboBoxStyle.DropDownList;
+        combo.Width = width;
+        combo.Margin = new Padding(0, 4, AppTheme.SpacingMD, 6);
     }
 
-    private static void AddLabel(Control parent, string text, int left, int top) => parent.Controls.Add(new Label { Text = text, AutoSize = true, Location = new Point(left, top) });
-    private static void ConfigureDatePicker(DateTimePicker picker, Point location, DateTime value) { picker.Format = DateTimePickerFormat.Short; picker.Width = 105; picker.Location = location; picker.Value = value; }
+    private static void ConfigureActionButton(Button button, string text, bool isPrimary = false)
+    {
+        button.Text = text;
+        button.Width = text.Contains("History") ? 136 : 112;
+        button.Height = 32;
+        button.Margin = new Padding(0, 2, AppTheme.SpacingSM, 2);
+        if (isPrimary) button.Tag = "primary";
+    }
+
+    private static void ConfigureDatePicker(DateTimePicker picker, DateTime value)
+    {
+        picker.Format = DateTimePickerFormat.Short;
+        picker.Width = 110;
+        picker.Margin = new Padding(0, 4, AppTheme.SpacingMD, 6);
+        picker.Value = value;
+    }
 
     private void ConfigureGrid()
     {
-        grid.Dock = DockStyle.Fill; grid.ReadOnly = true; grid.AllowUserToAddRows = false; grid.AllowUserToDeleteRows = false; grid.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill; grid.SelectionMode = DataGridViewSelectionMode.FullRowSelect; grid.MultiSelect = false; grid.RowHeadersVisible = false; grid.BackgroundColor = Color.White; grid.BorderStyle = BorderStyle.None;
-        AddColumn(nameof(FuelMonitorDisplayRow.Date), "Date"); AddColumn(nameof(FuelMonitorDisplayRow.PlateNo), "Vehicle"); AddColumn(nameof(FuelMonitorDisplayRow.Trip), "Trip"); AddColumn(nameof(FuelMonitorDisplayRow.Liters), "Liters"); AddColumn(nameof(FuelMonitorDisplayRow.TotalCost), "Total Cost"); AddColumn(nameof(FuelMonitorDisplayRow.CostPerLiter), "Cost/Liter"); AddColumn(nameof(FuelMonitorDisplayRow.Odometer), "Odometer"); AddColumn(nameof(FuelMonitorDisplayRow.KmPerLiter), "Km/L"); AddColumn(nameof(FuelMonitorDisplayRow.ExpectedKmPerLiter), "Expected Km/L"); AddColumn(nameof(FuelMonitorDisplayRow.Abnormal), "Abnormal"); AddColumn(nameof(FuelMonitorDisplayRow.Branch), "Branch"); AddColumn(nameof(FuelMonitorDisplayRow.RecordedBy), "Recorded By");
-        grid.SelectionChanged += (_, _) => UpdateButtons(); grid.CellFormatting += Grid_CellFormatting;
+        grid.Dock = DockStyle.Fill;
+        grid.ReadOnly = true;
+        grid.AllowUserToAddRows = false;
+        grid.AllowUserToDeleteRows = false;
+        grid.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
+        grid.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
+        grid.MultiSelect = false;
+        grid.RowHeadersVisible = false;
+        grid.BackgroundColor = Color.White;
+        grid.BorderStyle = BorderStyle.None;
+        AddColumn(nameof(FuelMonitorDisplayRow.Date), "Date");
+        AddColumn(nameof(FuelMonitorDisplayRow.PlateNo), "Vehicle");
+        AddColumn(nameof(FuelMonitorDisplayRow.Trip), "Trip");
+        AddColumn(nameof(FuelMonitorDisplayRow.Liters), "Liters");
+        AddColumn(nameof(FuelMonitorDisplayRow.TotalCost), "Total Cost");
+        AddColumn(nameof(FuelMonitorDisplayRow.CostPerLiter), "Cost/Liter");
+        AddColumn(nameof(FuelMonitorDisplayRow.Odometer), "Odometer");
+        AddColumn(nameof(FuelMonitorDisplayRow.KmPerLiter), "Km/L");
+        AddColumn(nameof(FuelMonitorDisplayRow.ExpectedKmPerLiter), "Expected Km/L");
+        AddColumn(nameof(FuelMonitorDisplayRow.Abnormal), "Abnormal");
+        AddColumn(nameof(FuelMonitorDisplayRow.Branch), "Branch");
+        AddColumn(nameof(FuelMonitorDisplayRow.RecordedBy), "Recorded By");
+        grid.SelectionChanged += (_, _) => UpdateButtons();
+        grid.CellFormatting += Grid_CellFormatting;
     }
 
     private void AddColumn(string property, string header) => grid.Columns.Add(new DataGridViewTextBoxColumn { Name = property, HeaderText = header, DataPropertyName = property });
@@ -100,7 +248,7 @@ public sealed class FuelMonitorControl : UserControl
             branchComboBox.DataSource = branches.ToList(); branchComboBox.DisplayMember = nameof(BranchFilterOption.DisplayName); branchComboBox.ValueMember = nameof(BranchFilterOption.BranchId);
             await LoadVehiclesAndDataAsync();
         }
-        catch (Exception ex) { MessageBox.Show("Fuel monitor filters could not be loaded.\n" + ex.Message, "Fuel Monitor Error", MessageBoxButtons.OK, MessageBoxIcon.Error); }
+        catch (Exception ex) { Ui.Error("Fuel monitor filters could not be loaded.\n" + ex.Message, "Fuel Monitor Error"); }
         finally { loading = false; }
     }
 
@@ -134,7 +282,7 @@ public sealed class FuelMonitorControl : UserControl
             summaryLabel.Text = $"Total liters: {result.Summary.TotalLiters:N2}    Total cost: ₱{result.Summary.TotalCost:N2}    Average Km/L: {result.Summary.AverageKmPerLiter:0.##}    Abnormal: {result.Summary.AbnormalCount}";
             UpdateButtons();
         }
-        catch (Exception ex) { MessageBox.Show("Fuel data could not be loaded.\n" + ex.Message, "Fuel Monitor Error", MessageBoxButtons.OK, MessageBoxIcon.Error); }
+        catch (Exception ex) { Ui.Error("Fuel data could not be loaded.\n" + ex.Message, "Fuel Monitor Error"); }
         finally { applyButton.Enabled = true; }
     }
 
@@ -152,7 +300,7 @@ public sealed class FuelMonitorControl : UserControl
     }
     private void HistoryButton_Click(object? sender, EventArgs e) { if (Selected() is { } row) using (var form = new VehicleFuelHistoryForm(row.VehicleId, row.PlateNo)) form.ShowDialog(this); }
 
-    private void Grid_CellFormatting(object? sender, DataGridViewCellFormattingEventArgs e) { if (e.RowIndex >= 0 && grid.Rows[e.RowIndex].DataBoundItem is FuelMonitorDisplayRow row && row.Abnormal == "Yes") e.CellStyle.BackColor = Color.MistyRose; }
+    private void Grid_CellFormatting(object? sender, DataGridViewCellFormattingEventArgs e) { if (e.RowIndex >= 0 && grid.Rows[e.RowIndex].DataBoundItem is FuelMonitorDisplayRow row && row.Abnormal == "Yes") e.CellStyle.BackColor = AppTheme.ErrorBackground; }
 
     private sealed record FuelLogTripFilterOption(int? TripId, string DisplayName);
 

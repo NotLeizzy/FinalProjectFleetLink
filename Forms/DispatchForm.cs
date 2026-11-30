@@ -1,5 +1,6 @@
 using FinalProjectFleetLink.Helpers;
 using FinalProjectFleetLink.Services;
+using FinalProjectFleetLink.UI;
 
 namespace FinalProjectFleetLink.Forms;
 
@@ -20,51 +21,80 @@ public sealed class DispatchForm : Form
         Text = $"Dispatch Trip {tripId}";
         StartPosition = FormStartPosition.CenterParent;
         FormBorderStyle = FormBorderStyle.FixedDialog;
+        AutoScaleMode = AutoScaleMode.Dpi;
         MaximizeBox = false;
         MinimizeBox = false;
-        ClientSize = new Size(850, 430);
-        Font = UiStyles.DefaultFont;
+        ClientSize = new Size(880, 480);
+        Font = AppTheme.BodyFont;
+        BackColor = AppTheme.PageBackground;
+        Padding = new Padding(AppTheme.SpacingLG);
         InitializeControls();
         Load += async (_, _) => await LoadChecksAsync();
     }
 
     private void InitializeControls()
     {
+        var headerPanel = new Panel
+        {
+            Dock = DockStyle.Top,
+            Height = 64,
+            BackColor = Color.Transparent
+        };
         var title = new Label
         {
             Text = $"Dispatch checklist - Trip {tripId}",
             Dock = DockStyle.Top,
-            Height = 38,
-            Font = new Font(UiStyles.DefaultFont, FontStyle.Bold),
-            ForeColor = UiStyles.Text
+            Height = 32,
+            Font = AppTheme.TitleFont,
+            ForeColor = AppTheme.TextPrimary,
+            BackColor = Color.Transparent
         };
-        ConfigureGrid();
         summaryLabel.Dock = DockStyle.Top;
-        summaryLabel.Height = 36;
-        summaryLabel.Padding = new Padding(0, 8, 0, 0);
+        summaryLabel.Height = 24;
+        summaryLabel.Font = AppTheme.BodyBoldFont;
+        summaryLabel.BackColor = Color.Transparent;
+        headerPanel.Controls.Add(summaryLabel);
+        headerPanel.Controls.Add(title);
+
+        ConfigureGrid();
+        var gridCard = new RoundedCard
+        {
+            Dock = DockStyle.Fill,
+            CardColor = Color.White,
+            BorderColor = AppTheme.BorderDefault,
+            BorderWidth = 1f,
+            BorderRadius = AppTheme.RadiusLarge,
+            Padding = new Padding(AppTheme.SpacingLG)
+        };
+        gridCard.Controls.Add(checksGrid);
+
         var buttons = new FlowLayoutPanel
         {
             Dock = DockStyle.Bottom,
-            Height = 45,
+            Height = 46,
             FlowDirection = FlowDirection.RightToLeft,
-            WrapContents = false
+            WrapContents = false,
+            BackColor = Color.Transparent,
+            Padding = new Padding(0, AppTheme.SpacingMD, 0, 0)
         };
-        ConfigureButton(dispatchButton, "Dispatch");
-        ConfigureButton(recheckButton, "Re-check");
+        ConfigureButton(dispatchButton, $"{Icons.Dispatch} Dispatch", isPrimary: true);
+        ConfigureButton(recheckButton, $"{Icons.Refresh} Re-check");
         closeButton.Text = "Close";
-        closeButton.Width = 90;
+        closeButton.Width = 96;
         closeButton.Height = 34;
+        closeButton.Margin = new Padding(0);
         closeButton.DialogResult = DialogResult.Cancel;
         dispatchButton.Click += DispatchButton_Click;
         recheckButton.Click += async (_, _) => await LoadChecksAsync();
-        buttons.Controls.Add(closeButton);
         buttons.Controls.Add(dispatchButton);
         buttons.Controls.Add(recheckButton);
-        Controls.Add(checksGrid);
-        Controls.Add(summaryLabel);
+        buttons.Controls.Add(closeButton);
+
+        Controls.Add(gridCard);
         Controls.Add(buttons);
-        Controls.Add(title);
+        Controls.Add(headerPanel);
         CancelButton = closeButton;
+        ThemeApplier.Apply(this);
     }
 
     private void ConfigureGrid()
@@ -101,13 +131,13 @@ public sealed class DispatchForm : Form
             summaryLabel.Text = failed == 0
                 ? $"All {passed} checks passed. Dispatch is available."
                 : $"{failed} check(s) failed. Resolve the failures before dispatching.";
-            summaryLabel.ForeColor = failed == 0 ? Color.DarkGreen : Color.DarkRed;
+            summaryLabel.ForeColor = failed == 0 ? AppTheme.SuccessText : AppTheme.ErrorText;
             dispatchButton.Enabled = checks.Count > 0 && failed == 0;
         }
         catch (Exception ex)
         {
             summaryLabel.Text = ex.Message;
-            summaryLabel.ForeColor = Color.DarkRed;
+            summaryLabel.ForeColor = AppTheme.ErrorText;
         }
         finally
         {
@@ -125,16 +155,16 @@ public sealed class DispatchForm : Form
             if (!result.Success)
             {
                 checksGrid.DataSource = checks.Select(check => new CheckDisplayRow(check)).ToList();
-                MessageBox.Show(result.ErrorMessage ?? "Dispatch failed.", "Dispatch", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                Ui.Warn(result.ErrorMessage ?? "Dispatch failed.", "Dispatch");
                 await LoadChecksAsync();
                 return;
             }
-            MessageBox.Show("The trip was dispatched successfully.", "Dispatch", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            Ui.Info("The trip was dispatched successfully.", "Dispatch");
             DialogResult = DialogResult.OK;
         }
         catch (Exception ex)
         {
-            MessageBox.Show("The trip could not be dispatched.\n" + ex.Message, "Dispatch", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            Ui.Error("The trip could not be dispatched.\n" + ex.Message, "Dispatch");
         }
         finally
         {
@@ -148,19 +178,17 @@ public sealed class DispatchForm : Form
         {
             return;
         }
-        e.CellStyle.ForeColor = row.Passed ? Color.DarkGreen : Color.DarkRed;
-        e.CellStyle.BackColor = row.Passed ? Color.Honeydew : Color.MistyRose;
+        e.CellStyle.ForeColor = row.Passed ? AppTheme.SuccessText : AppTheme.ErrorText;
+        e.CellStyle.BackColor = row.Passed ? AppTheme.SuccessBackground : AppTheme.ErrorBackground;
     }
 
-    private static void ConfigureButton(Button button, string text)
+    private static void ConfigureButton(Button button, string text, bool isPrimary = false)
     {
         button.Text = text;
-        button.Width = 100;
+        button.Width = 112;
         button.Height = 34;
-        button.BackColor = UiStyles.SidebarActive;
-        button.ForeColor = Color.White;
-        button.FlatStyle = FlatStyle.Flat;
-        button.FlatAppearance.BorderSize = 0;
+        button.Margin = new Padding(AppTheme.SpacingSM, 0, 0, 0);
+        if (isPrimary) button.Tag = "primary";
     }
 
     private sealed class CheckDisplayRow

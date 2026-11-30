@@ -1,6 +1,7 @@
 using FinalProjectFleetLink.Forms;
 using FinalProjectFleetLink.Helpers;
 using FinalProjectFleetLink.Services;
+using FinalProjectFleetLink.UI;
 
 namespace FinalProjectFleetLink.Controls;
 
@@ -12,43 +13,67 @@ public sealed class DispatcherDashboardControl : UserControl
     private readonly FlowLayoutPanel cardsPanel = new();
     private readonly DataGridView dispatchGrid = new();
     private readonly DataGridView lateGrid = new();
-    private readonly Dictionary<string, Label> values = new();
+    private readonly Dictionary<string, StatCard> values = new();
     private bool loading;
 
     public DispatcherDashboardControl()
     {
         Dock = DockStyle.Fill;
-        BackColor = UiStyles.ContentBackground;
+        BackColor = AppTheme.PageBackground;
+        DoubleBuffered = true;
         InitializeControls();
         Load += Dashboard_Load;
     }
 
     private void InitializeControls()
     {
-        var title = new Label { Text = "Dispatcher Dashboard", Dock = DockStyle.Top, Height = 36, Font = new Font(UiStyles.DefaultFont, FontStyle.Bold), ForeColor = UiStyles.Text };
-        var filterPanel = new Panel { Dock = DockStyle.Top, Height = 48 };
-        var branchLabel = new Label { Text = "Branch:", AutoSize = true, Location = new Point(0, 9) };
+        var title = new Label
+        {
+            Text = "Dispatcher Dashboard",
+            Dock = DockStyle.Top,
+            Height = 36,
+            Font = AppTheme.TitleFont,
+            ForeColor = AppTheme.TextPrimary,
+            BackColor = Color.Transparent
+        };
+        var filterPanel = new Panel
+        {
+            Dock = DockStyle.Top,
+            Height = 48,
+            BackColor = Color.Transparent
+        };
+        var branchLabel = new Label
+        {
+            Text = "Branch:",
+            AutoSize = true,
+            Font = AppTheme.BodyBoldFont,
+            ForeColor = AppTheme.TextSecondary,
+            BackColor = Color.Transparent,
+            Location = new Point(0, 10)
+        };
         branchComboBox.DropDownStyle = ComboBoxStyle.DropDownList;
-        branchComboBox.Width = 210;
-        branchComboBox.Location = new Point(58, 4);
+        branchComboBox.Width = 220;
+        branchComboBox.Location = new Point(62, 5);
         branchComboBox.SelectedIndexChanged += async (_, _) => { if (!loading) await RefreshAsync(); };
-        refreshButton.Text = "Refresh";
-        refreshButton.Width = 95;
-        refreshButton.Height = 30;
-        refreshButton.Location = new Point(280, 3);
+        refreshButton.Text = $"{Icons.Refresh} Refresh";
+        refreshButton.Width = 105;
+        refreshButton.Height = 32;
+        refreshButton.Location = new Point(294, 4);
         refreshButton.Click += async (_, _) => await RefreshAsync();
         filterPanel.Controls.AddRange([branchLabel, branchComboBox, refreshButton]);
 
         cardsPanel.Dock = DockStyle.Top;
-        cardsPanel.Height = 92;
+        cardsPanel.Height = 114;
         cardsPanel.AutoScroll = true;
-        cardsPanel.WrapContents = false;
-        AddCard("Pending Shipments", nameof(DispatcherDashboardKpis.PendingShipments));
-        AddCard("Scheduled Today", nameof(DispatcherDashboardKpis.TripsScheduledToday));
-        AddCard("In Transit", nameof(DispatcherDashboardKpis.TripsInTransit));
-        AddCard("Completed Today", nameof(DispatcherDashboardKpis.CompletedToday));
-        AddCard("Vehicles Available", nameof(DispatcherDashboardKpis.VehiclesAvailable));
-        AddCard("Drivers Active", nameof(DispatcherDashboardKpis.DriversActive));
+        cardsPanel.WrapContents = true;
+        cardsPanel.BackColor = Color.Transparent;
+        cardsPanel.Padding = new Padding(0, AppTheme.SpacingXS, 0, AppTheme.SpacingSM);
+        AddCard("Pending Shipments", nameof(DispatcherDashboardKpis.PendingShipments), Icons.Shipments, AppTheme.WarningText);
+        AddCard("Scheduled Today", nameof(DispatcherDashboardKpis.TripsScheduledToday), Icons.Calendar, AppTheme.InfoText);
+        AddCard("In Transit", nameof(DispatcherDashboardKpis.TripsInTransit), Icons.Trips, AppTheme.AmberAccent);
+        AddCard("Completed Today", nameof(DispatcherDashboardKpis.CompletedToday), Icons.Check, AppTheme.SuccessText);
+        AddCard("Vehicles Available", nameof(DispatcherDashboardKpis.VehiclesAvailable), Icons.Vehicles, AppTheme.SuccessText);
+        AddCard("Drivers Active", nameof(DispatcherDashboardKpis.DriversActive), Icons.Drivers, AppTheme.NavyMedium);
 
         ConfigureGrid(dispatchGrid);
         ConfigureGrid(lateGrid);
@@ -69,15 +94,24 @@ public sealed class DispatcherDashboardControl : UserControl
         lateGrid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Planned Arrival", DataPropertyName = nameof(LateRow.PlannedArrival), FillWeight = 25 });
         lateGrid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Shipments", DataPropertyName = nameof(LateRow.Shipments), FillWeight = 20 });
 
-        var lists = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 4, Padding = new Padding(0, 8, 0, 0) };
-        lists.RowStyles.Add(new RowStyle(SizeType.Absolute, 30));
+        var lists = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            ColumnCount = 1,
+            RowCount = 2,
+            BackColor = Color.Transparent,
+            Padding = new Padding(0, AppTheme.SpacingSM, 0, 0)
+        };
         lists.RowStyles.Add(new RowStyle(SizeType.Percent, 50));
-        lists.RowStyles.Add(new RowStyle(SizeType.Absolute, 30));
         lists.RowStyles.Add(new RowStyle(SizeType.Percent, 50));
-        lists.Controls.Add(CreateSectionLabel("Trips needing dispatch"), 0, 0);
-        lists.Controls.Add(dispatchGrid, 0, 1);
-        lists.Controls.Add(CreateSectionLabel("Late trips"), 0, 2);
-        lists.Controls.Add(lateGrid, 0, 3);
+
+        var dispatchCard = RoundedCard.CreateSection("Trips needing dispatch", dispatchGrid);
+        dispatchCard.Margin = new Padding(0, 0, 0, AppTheme.SpacingSM);
+        var lateCard = RoundedCard.CreateSection("Late trips", lateGrid);
+        lateCard.Margin = new Padding(0, AppTheme.SpacingSM, 0, 0);
+
+        lists.Controls.Add(dispatchCard, 0, 0);
+        lists.Controls.Add(lateCard, 0, 1);
 
         Controls.Add(lists);
         Controls.Add(cardsPanel);
@@ -85,17 +119,19 @@ public sealed class DispatcherDashboardControl : UserControl
         Controls.Add(title);
     }
 
-    private void AddCard(string title, string key)
+    private void AddCard(string title, string key, string iconGlyph, Color accentColor)
     {
-        var card = new Panel { Width = 145, Height = 72, BackColor = Color.White, Margin = new Padding(0, 0, 8, 8), Padding = new Padding(10) };
-        card.Controls.Add(new Label { Text = title, AutoSize = false, Width = 125, Height = 28, ForeColor = Color.DimGray });
-        var value = new Label { Text = "-", AutoSize = false, Width = 125, Height = 30, Top = 30, Font = new Font(UiStyles.DefaultFont, FontStyle.Bold), ForeColor = UiStyles.Text };
-        card.Controls.Add(value);
+        var card = new StatCard
+        {
+            Title = title,
+            Value = "-",
+            IconGlyph = iconGlyph,
+            AccentColor = accentColor,
+            Size = new Size(184, 94)
+        };
         cardsPanel.Controls.Add(card);
-        values[key] = value;
+        values[key] = card;
     }
-
-    private static Label CreateSectionLabel(string text) => new() { Text = text, Dock = DockStyle.Fill, Font = new Font(UiStyles.DefaultFont, FontStyle.Bold), ForeColor = UiStyles.Text, TextAlign = ContentAlignment.MiddleLeft };
 
     private static void ConfigureGrid(DataGridView grid)
     {
@@ -124,7 +160,7 @@ public sealed class DispatcherDashboardControl : UserControl
         }
         catch (Exception ex)
         {
-            MessageBox.Show("Dashboard filters could not be loaded.\n" + ex.Message, "Dashboard Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            Ui.Error("Dashboard filters could not be loaded.\n" + ex.Message, "Dashboard Error");
         }
         finally
         {
@@ -142,14 +178,14 @@ public sealed class DispatcherDashboardControl : UserControl
             var snapshot = await service.GetSnapshotAsync(option.BranchId);
             foreach (var property in typeof(DispatcherDashboardKpis).GetProperties())
             {
-                values[property.Name].Text = property.GetValue(snapshot.Kpis)?.ToString() ?? "0";
+                values[property.Name].Value = property.GetValue(snapshot.Kpis)?.ToString() ?? "0";
             }
             dispatchGrid.DataSource = snapshot.TripsNeedingDispatch.Select(item => new DispatchRow(item)).ToList();
             lateGrid.DataSource = snapshot.LateTrips.Select(item => new LateRow(item)).ToList();
         }
         catch (Exception ex)
         {
-            MessageBox.Show("Dispatcher dashboard data could not be loaded.\n" + ex.Message, "Dashboard Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            Ui.Error("Dispatcher dashboard data could not be loaded.\n" + ex.Message, "Dashboard Error");
         }
         finally
         {

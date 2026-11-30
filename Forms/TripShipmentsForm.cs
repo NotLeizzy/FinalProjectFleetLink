@@ -1,6 +1,7 @@
 using FinalProjectFleetLink.Helpers;
 using FinalProjectFleetLink.Models;
 using FinalProjectFleetLink.Services;
+using FinalProjectFleetLink.UI;
 
 namespace FinalProjectFleetLink.Forms;
 
@@ -25,37 +26,135 @@ public sealed class TripShipmentsForm : Form
         this.tripId = tripId;
         Text = $"Manage Shipments - Trip {tripId}";
         StartPosition = FormStartPosition.CenterParent;
-        ClientSize = new Size(950, 570);
-        Font = UiStyles.DefaultFont;
+        AutoScaleMode = AutoScaleMode.Dpi;
+        ClientSize = new Size(980, 620);
+        MinimumSize = new Size(820, 500);
+        Font = AppTheme.BodyFont;
+        BackColor = AppTheme.PageBackground;
+        Padding = new Padding(AppTheme.SpacingLG);
         InitializeControls();
         Load += TripShipmentsForm_Load;
     }
 
     private void InitializeControls()
     {
-        var filterPanel = new Panel { Dock = DockStyle.Top, Height = 48 };
-        filterPanel.Controls.Add(new Label { Text = "Search", AutoSize = true, Location = new Point(0, 9) });
-        searchTextBox.Width = 220; searchTextBox.Location = new Point(55, 4); searchTextBox.TextChanged += async (_, _) => await LoadViewAsync(); filterPanel.Controls.Add(searchTextBox);
-        filterPanel.Controls.Add(new Label { Text = "Cargo", AutoSize = true, Location = new Point(300, 9) });
-        cargoTypeComboBox.DropDownStyle = ComboBoxStyle.DropDownList; cargoTypeComboBox.Width = 150; cargoTypeComboBox.Location = new Point(350, 4); cargoTypeComboBox.DataSource = CreateCargoOptions(); cargoTypeComboBox.DisplayMember = nameof(CargoOption.DisplayName); cargoTypeComboBox.SelectedIndexChanged += async (_, _) => await LoadViewAsync(); filterPanel.Controls.Add(cargoTypeComboBox);
+        var filterCard = new RoundedCard
+        {
+            Dock = DockStyle.Top,
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            CardColor = Color.White,
+            BorderColor = AppTheme.BorderDefault,
+            BorderWidth = 1f,
+            BorderRadius = AppTheme.RadiusLarge,
+            Padding = new Padding(AppTheme.SpacingLG, AppTheme.SpacingMD, AppTheme.SpacingLG, AppTheme.SpacingMD)
+        };
+        var filterFlow = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Top,
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            WrapContents = true,
+            BackColor = Color.Transparent,
+            Margin = new Padding(0)
+        };
+        filterFlow.Controls.Add(new Label { Text = "Search", AutoSize = true, ForeColor = AppTheme.TextSecondary, BackColor = Color.Transparent, Margin = new Padding(0, 8, 4, 4) });
+        searchTextBox.Width = 220;
+        searchTextBox.Margin = new Padding(0, 4, AppTheme.SpacingMD, 4);
+        searchTextBox.TextChanged += async (_, _) => await LoadViewAsync();
+        filterFlow.Controls.Add(searchTextBox);
 
-        var assignedLabel = new Label { Text = "Shipments on this trip", Dock = DockStyle.Top, Height = 28, Font = new Font(UiStyles.DefaultFont, FontStyle.Bold) };
-        var availableLabel = new Label { Text = "Pending shipments available", Dock = DockStyle.Top, Height = 28, Font = new Font(UiStyles.DefaultFont, FontStyle.Bold) };
-        ConfigureList(assignedList); ConfigureList(availableList);
-        var assignedPanel = new Panel { Dock = DockStyle.Fill, Padding = new Padding(0, 0, 8, 0) }; assignedPanel.Controls.Add(assignedList); assignedPanel.Controls.Add(assignedLabel);
-        var availablePanel = new Panel { Dock = DockStyle.Fill, Padding = new Padding(8, 0, 0, 0) }; availablePanel.Controls.Add(availableList); availablePanel.Controls.Add(availableLabel);
-        var lists = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 3, RowCount = 1, Padding = new Padding(16, 8, 16, 8) }; lists.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 46)); lists.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 115)); lists.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 54));
-        var buttonPanel = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, Padding = new Padding(10, 100, 10, 0) };
-        ConfigureButton(addButton, "Add >>"); ConfigureButton(removeButton, "<< Remove"); addButton.Click += AddButton_Click; removeButton.Click += RemoveButton_Click; buttonPanel.Controls.Add(addButton); buttonPanel.Controls.Add(removeButton);
-        lists.Controls.Add(assignedPanel, 0, 0); lists.Controls.Add(buttonPanel, 1, 0); lists.Controls.Add(availablePanel, 2, 0);
+        filterFlow.Controls.Add(new Label { Text = "Cargo", AutoSize = true, ForeColor = AppTheme.TextSecondary, BackColor = Color.Transparent, Margin = new Padding(0, 8, 4, 4) });
+        cargoTypeComboBox.DropDownStyle = ComboBoxStyle.DropDownList;
+        cargoTypeComboBox.Width = 150;
+        cargoTypeComboBox.Margin = new Padding(0, 4, 0, 4);
+        cargoTypeComboBox.DataSource = CreateCargoOptions();
+        cargoTypeComboBox.DisplayMember = nameof(CargoOption.DisplayName);
+        cargoTypeComboBox.SelectedIndexChanged += async (_, _) => await LoadViewAsync();
+        filterFlow.Controls.Add(cargoTypeComboBox);
+        filterCard.Controls.Add(filterFlow);
 
-        summaryLabel.Dock = DockStyle.Top; summaryLabel.Height = 30; summaryLabel.Padding = new Padding(16, 5, 0, 0); summaryLabel.BackColor = Color.White;
-        cargoRuleLabel.Dock = DockStyle.Top; cargoRuleLabel.Height = 30; cargoRuleLabel.Padding = new Padding(16, 5, 0, 0); cargoRuleLabel.BackColor = Color.White;
-        Controls.Add(lists); Controls.Add(cargoRuleLabel); Controls.Add(summaryLabel); Controls.Add(filterPanel);
+        var summarySpacer = new Panel { Dock = DockStyle.Top, Height = AppTheme.SpacingSM, BackColor = Color.Transparent };
+        var statusCard = new RoundedCard
+        {
+            Dock = DockStyle.Top,
+            Height = 64,
+            CardColor = Color.White,
+            BorderColor = AppTheme.BorderDefault,
+            BorderWidth = 1f,
+            BorderRadius = AppTheme.RadiusLarge,
+            Padding = new Padding(AppTheme.SpacingLG, AppTheme.SpacingSM, AppTheme.SpacingLG, AppTheme.SpacingSM)
+        };
+        summaryLabel.Dock = DockStyle.Top;
+        summaryLabel.Height = 24;
+        summaryLabel.Font = AppTheme.BodyBoldFont;
+        summaryLabel.BackColor = Color.Transparent;
+        cargoRuleLabel.Dock = DockStyle.Top;
+        cargoRuleLabel.Height = 22;
+        cargoRuleLabel.Font = AppTheme.BodySmall;
+        cargoRuleLabel.BackColor = Color.Transparent;
+        statusCard.Controls.Add(cargoRuleLabel);
+        statusCard.Controls.Add(summaryLabel);
+
+        ConfigureList(assignedList);
+        ConfigureList(availableList);
+        var assignedCard = RoundedCard.CreateSection("Shipments on this trip", assignedList);
+        var availableCard = RoundedCard.CreateSection("Pending shipments available", availableList);
+
+        var lists = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            ColumnCount = 3,
+            RowCount = 1,
+            BackColor = Color.Transparent,
+            Padding = new Padding(0, AppTheme.SpacingMD, 0, 0)
+        };
+        lists.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 45));
+        lists.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 128));
+        lists.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 55));
+
+        var buttonPanel = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            FlowDirection = FlowDirection.TopDown,
+            BackColor = Color.Transparent,
+            Padding = new Padding(10, 120, 10, 0)
+        };
+        ConfigureButton(addButton, "Add >>", isPrimary: true);
+        ConfigureButton(removeButton, "<< Remove");
+        addButton.Click += AddButton_Click;
+        removeButton.Click += RemoveButton_Click;
+        buttonPanel.Controls.Add(addButton);
+        buttonPanel.Controls.Add(removeButton);
+
+        lists.Controls.Add(assignedCard, 0, 0);
+        lists.Controls.Add(buttonPanel, 1, 0);
+        lists.Controls.Add(availableCard, 2, 0);
+
+        Controls.Add(lists);
+        Controls.Add(statusCard);
+        Controls.Add(summarySpacer);
+        Controls.Add(filterCard);
+        ThemeApplier.Apply(this);
     }
 
-    private static void ConfigureList(ListBox list) { list.Dock = DockStyle.Fill; list.DisplayMember = nameof(TripShipmentItem.ReferenceNo); list.SelectionMode = SelectionMode.One; }
-    private static void ConfigureButton(Button button, string text) { button.Text = text; button.Width = 95; button.Height = 34; button.BackColor = UiStyles.SidebarActive; button.ForeColor = Color.White; button.FlatStyle = FlatStyle.Flat; button.FlatAppearance.BorderSize = 0; }
+    private static void ConfigureList(ListBox list)
+    {
+        list.Dock = DockStyle.Fill;
+        list.DisplayMember = nameof(TripShipmentItem.ReferenceNo);
+        list.SelectionMode = SelectionMode.One;
+        list.BorderStyle = BorderStyle.FixedSingle;
+        list.Font = AppTheme.BodyFont;
+    }
+
+    private static void ConfigureButton(Button button, string text, bool isPrimary = false)
+    {
+        button.Text = text;
+        button.Width = 104;
+        button.Height = 34;
+        button.Margin = new Padding(0, 0, 0, AppTheme.SpacingSM);
+        if (isPrimary) button.Tag = "primary";
+    }
 
     private async void TripShipmentsForm_Load(object? sender, EventArgs e)
     {
@@ -74,13 +173,13 @@ public sealed class TripShipmentsForm : Form
             assigned = view.AssignedShipments; available = view.AvailableShipments;
             assignedList.DataSource = assigned.ToList(); availableList.DataSource = available.ToList();
             summaryLabel.Text = $"Trip {view.Trip.TripId} | Vehicle: {view.Trip.VehiclePlate} | Total weight: {view.Summary.TotalWeightKg:N2} kg | Capacity: {view.Summary.CapacityKg:N2} kg | Remaining: {view.Summary.RemainingCapacityKg:N2} kg";
-            summaryLabel.ForeColor = view.Summary.OverCapacity ? Color.DarkRed : UiStyles.Text;
+            summaryLabel.ForeColor = view.Summary.OverCapacity ? AppTheme.ErrorText : AppTheme.TextPrimary;
             cargoRuleLabel.Text = view.Summary.CargoTypesCompatible ? "Cargo types are compatible with the vehicle." : view.Summary.CargoRuleMessage ?? string.Empty;
-            cargoRuleLabel.ForeColor = view.Summary.CargoTypesCompatible ? Color.DarkGreen : Color.DarkRed;
+            cargoRuleLabel.ForeColor = view.Summary.CargoTypesCompatible ? AppTheme.SuccessText : AppTheme.ErrorText;
             addButton.Enabled = view.Trip.Status == TripStatus.Scheduled;
             removeButton.Enabled = view.Trip.Status == TripStatus.Scheduled;
         }
-        catch (Exception ex) { MessageBox.Show("Trip shipments could not be loaded.\n" + ex.Message, "Trip Shipments Error", MessageBoxButtons.OK, MessageBoxIcon.Error); }
+        catch (Exception ex) { Ui.Error("Trip shipments could not be loaded.\n" + ex.Message, "Trip Shipments Error"); }
         finally { loading = false; }
     }
 
@@ -88,7 +187,7 @@ public sealed class TripShipmentsForm : Form
     {
         if (availableList.SelectedItem is not TripShipmentItem item) return;
         var result = await service.AddAsync(tripId, item.ShipmentId);
-        if (!result.Success) MessageBox.Show(result.ErrorMessage, "Add Shipment", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        if (!result.Success) Ui.Warn(result.ErrorMessage, "Add Shipment");
         await LoadViewAsync();
     }
 
@@ -96,7 +195,7 @@ public sealed class TripShipmentsForm : Form
     {
         if (assignedList.SelectedItem is not TripShipmentItem item) return;
         var result = await service.RemoveAsync(tripId, item.ShipmentId);
-        if (!result.Success) MessageBox.Show(result.ErrorMessage, "Remove Shipment", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        if (!result.Success) Ui.Warn(result.ErrorMessage, "Remove Shipment");
         await LoadViewAsync();
     }
 

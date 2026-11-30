@@ -2,6 +2,7 @@ using System.Text;
 using FinalProjectFleetLink.Helpers;
 using FinalProjectFleetLink.Models;
 using FinalProjectFleetLink.Services;
+using FinalProjectFleetLink.UI;
 
 namespace FinalProjectFleetLink.Controls;
 
@@ -33,36 +34,73 @@ public sealed class ReportsControl : UserControl
     public ReportsControl()
     {
         Dock = DockStyle.Fill;
-        BackColor = UiStyles.ContentBackground;
+        BackColor = AppTheme.PageBackground;
+        DoubleBuffered = true;
         InitializeControls();
         Load += ReportsControl_Load;
     }
 
     private void InitializeControls()
     {
+        var headerPanel = new Panel
+        {
+            Dock = DockStyle.Top,
+            Height = 62,
+            BackColor = Color.Transparent
+        };
         var titleLabel = new Label
         {
             Text = "Reports",
             Dock = DockStyle.Top,
-            Height = 36,
-            Font = new Font(UiStyles.DefaultFont, FontStyle.Bold),
-            ForeColor = UiStyles.Text
+            Height = 32,
+            Font = AppTheme.TitleFont,
+            ForeColor = AppTheme.TextPrimary,
+            BackColor = Color.Transparent
         };
-        var filterPanel = new Panel
+        var subtitleLabel = new Label
+        {
+            Text = "Generate and export operational, maintenance, and fleet reports.",
+            Dock = DockStyle.Top,
+            Height = 22,
+            Font = AppTheme.BodySmall,
+            ForeColor = AppTheme.TextSecondary,
+            BackColor = Color.Transparent
+        };
+        headerPanel.Controls.Add(subtitleLabel);
+        headerPanel.Controls.Add(titleLabel);
+
+        var filterCard = new RoundedCard
         {
             Dock = DockStyle.Top,
-            Height = 122
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            CardColor = Color.White,
+            BorderColor = AppTheme.BorderDefault,
+            BorderWidth = 1f,
+            BorderRadius = AppTheme.RadiusLarge,
+            Padding = new Padding(AppTheme.SpacingLG, AppTheme.SpacingMD, AppTheme.SpacingLG, AppTheme.SpacingMD)
         };
-        var reportLabel = CreateFilterLabel("Report", 0);
+
+        var filterFlow = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Top,
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            WrapContents = true,
+            BackColor = Color.Transparent,
+            Margin = new Padding(0)
+        };
+
+        var reportLabel = CreateFilterLabel("Report");
         reportComboBox.DropDownStyle = ComboBoxStyle.DropDownList;
         reportComboBox.Width = 230;
-        reportComboBox.Location = new Point(55, 0);
+        reportComboBox.Margin = new Padding(0, 4, AppTheme.SpacingMD, 6);
         reportComboBox.SelectedIndexChanged += (_, _) => UpdateDateFilterState();
 
-        var branchLabel = CreateFilterLabel("Branch", 295);
+        var branchLabel = CreateFilterLabel("Branch");
         branchComboBox.DropDownStyle = ComboBoxStyle.DropDownList;
         branchComboBox.Width = 170;
-        branchComboBox.Location = new Point(345, 0);
+        branchComboBox.Margin = new Padding(0, 4, AppTheme.SpacingMD, 6);
         branchComboBox.SelectedIndexChanged += async (_, _) => { if (!loading) await LoadVehicleOptionsAsync(); };
         if (!Session.IsHeadOffice)
         {
@@ -72,68 +110,76 @@ public sealed class ReportsControl : UserControl
 
         startDateLabel.Text = "From";
         startDateLabel.AutoSize = true;
-        startDateLabel.Location = new Point(525, 5);
+        startDateLabel.ForeColor = AppTheme.TextSecondary;
+        startDateLabel.BackColor = Color.Transparent;
+        startDateLabel.Margin = new Padding(0, 8, 4, 6);
         startDatePicker.Format = DateTimePickerFormat.Short;
-        startDatePicker.Width = 105;
-        startDatePicker.Location = new Point(560, 0);
+        startDatePicker.Width = 110;
+        startDatePicker.Margin = new Padding(0, 4, AppTheme.SpacingMD, 6);
         startDatePicker.Value = DateTime.Today.AddDays(-30);
 
         endDateLabel.Text = "To";
         endDateLabel.AutoSize = true;
-        endDateLabel.Location = new Point(675, 5);
+        endDateLabel.ForeColor = AppTheme.TextSecondary;
+        endDateLabel.BackColor = Color.Transparent;
+        endDateLabel.Margin = new Padding(0, 8, 4, 6);
         endDatePicker.Format = DateTimePickerFormat.Short;
-        endDatePicker.Width = 105;
-        endDatePicker.Location = new Point(700, 0);
+        endDatePicker.Width = 110;
+        endDatePicker.Margin = new Padding(0, 4, AppTheme.SpacingMD, 6);
         endDatePicker.Value = DateTime.Today;
 
         daysLabel.Text = "Days";
         daysLabel.AutoSize = true;
-        daysLabel.Location = new Point(815, 5);
+        daysLabel.ForeColor = AppTheme.TextSecondary;
+        daysLabel.BackColor = Color.Transparent;
+        daysLabel.Margin = new Padding(0, 8, 4, 6);
         expiryWindowComboBox.DropDownStyle = ComboBoxStyle.DropDownList;
         expiryWindowComboBox.Width = 75;
-        expiryWindowComboBox.Location = new Point(850, 0);
+        expiryWindowComboBox.Margin = new Padding(0, 4, AppTheme.SpacingMD, 6);
         expiryWindowComboBox.DataSource = new[] { 30, 60, 90 };
 
         vehicleLabel.Text = "Vehicle";
         vehicleLabel.AutoSize = true;
-        vehicleLabel.Location = new Point(0, 44);
+        vehicleLabel.ForeColor = AppTheme.TextSecondary;
+        vehicleLabel.BackColor = Color.Transparent;
+        vehicleLabel.Margin = new Padding(0, 8, 4, 6);
         vehicleComboBox.DropDownStyle = ComboBoxStyle.DropDownList;
         vehicleComboBox.Width = 160;
-        vehicleComboBox.Location = new Point(55, 40);
+        vehicleComboBox.Margin = new Padding(0, 4, AppTheme.SpacingMD, 6);
 
         typeLabel.Text = "Type";
         typeLabel.AutoSize = true;
-        typeLabel.Location = new Point(230, 44);
+        typeLabel.ForeColor = AppTheme.TextSecondary;
+        typeLabel.BackColor = Color.Transparent;
+        typeLabel.Margin = new Padding(0, 8, 4, 6);
         maintenanceTypeComboBox.DropDownStyle = ComboBoxStyle.DropDownList;
         maintenanceTypeComboBox.Width = 140;
-        maintenanceTypeComboBox.Location = new Point(270, 40);
+        maintenanceTypeComboBox.Margin = new Padding(0, 4, AppTheme.SpacingMD, 6);
 
         statusLabel.Text = "Status";
         statusLabel.AutoSize = true;
-        statusLabel.Location = new Point(425, 44);
+        statusLabel.ForeColor = AppTheme.TextSecondary;
+        statusLabel.BackColor = Color.Transparent;
+        statusLabel.Margin = new Padding(0, 8, 4, 6);
         maintenanceStatusComboBox.DropDownStyle = ComboBoxStyle.DropDownList;
         maintenanceStatusComboBox.Width = 140;
-        maintenanceStatusComboBox.Location = new Point(470, 40);
+        maintenanceStatusComboBox.Margin = new Padding(0, 4, AppTheme.SpacingMD, 6);
 
-        runButton.Text = "Run report";
-        runButton.Width = 105;
-        runButton.Height = 30;
-        runButton.Location = new Point(0, 80);
-        runButton.BackColor = UiStyles.SidebarActive;
-        runButton.ForeColor = Color.White;
-        runButton.FlatStyle = FlatStyle.Flat;
-        runButton.FlatAppearance.BorderSize = 0;
+        runButton.Text = $"{Icons.Reports} Run report";
+        runButton.Tag = "primary";
+        runButton.Width = 120;
+        runButton.Height = 32;
+        runButton.Margin = new Padding(0, 2, AppTheme.SpacingSM, 2);
         runButton.Click += async (_, _) => await RunReportAsync();
 
-        exportButton.Text = "Export to CSV";
-        exportButton.Width = 120;
-        exportButton.Height = 30;
-        exportButton.Location = new Point(115, 80);
-        exportButton.FlatStyle = FlatStyle.Flat;
+        exportButton.Text = $"{Icons.Save} Export to CSV";
+        exportButton.Width = 135;
+        exportButton.Height = 32;
+        exportButton.Margin = new Padding(0, 2, 0, 2);
         exportButton.Enabled = false;
         exportButton.Click += ExportButton_Click;
 
-        filterPanel.Controls.AddRange([
+        filterFlow.Controls.AddRange([
             reportLabel, reportComboBox, branchLabel, branchComboBox,
             startDateLabel, startDatePicker, endDateLabel, endDatePicker,
             daysLabel, expiryWindowComboBox,
@@ -142,18 +188,35 @@ public sealed class ReportsControl : UserControl
             statusLabel, maintenanceStatusComboBox,
             runButton, exportButton
         ]);
+        filterCard.Controls.Add(filterFlow);
+
+        var spacer = new Panel { Dock = DockStyle.Top, Height = AppTheme.SpacingMD, BackColor = Color.Transparent };
 
         ConfigureGrid();
-        Controls.Add(reportGrid);
-        Controls.Add(filterPanel);
-        Controls.Add(titleLabel);
+        var gridCard = new RoundedCard
+        {
+            Dock = DockStyle.Fill,
+            CardColor = Color.White,
+            BorderColor = AppTheme.BorderDefault,
+            BorderWidth = 1f,
+            BorderRadius = AppTheme.RadiusLarge,
+            Padding = new Padding(AppTheme.SpacingLG)
+        };
+        gridCard.Controls.Add(reportGrid);
+
+        Controls.Add(gridCard);
+        Controls.Add(spacer);
+        Controls.Add(filterCard);
+        Controls.Add(headerPanel);
     }
 
-    private static Label CreateFilterLabel(string text, int left) => new()
+    private static Label CreateFilterLabel(string text) => new()
     {
         Text = text,
         AutoSize = true,
-        Location = new Point(left, 5)
+        ForeColor = AppTheme.TextSecondary,
+        BackColor = Color.Transparent,
+        Margin = new Padding(0, 8, 4, 6)
     };
 
     private void ConfigureGrid()
@@ -193,11 +256,7 @@ public sealed class ReportsControl : UserControl
         }
         catch (Exception ex)
         {
-            MessageBox.Show(
-                "Report filters could not be loaded.\n" + ex.Message,
-                "Reports Error",
-                MessageBoxButtons.OK,
-                MessageBoxIcon.Error);
+            Ui.Error("Report filters could not be loaded.\n" + ex.Message, "Reports Error");
         }
         finally
         {
@@ -338,11 +397,7 @@ public sealed class ReportsControl : UserControl
         {
             currentReport = null;
             exportButton.Enabled = false;
-            MessageBox.Show(
-                "The report could not be loaded.\n" + ex.Message,
-                "Report Error",
-                MessageBoxButtons.OK,
-                MessageBoxIcon.Error);
+            Ui.Error("The report could not be loaded.\n" + ex.Message, "Report Error");
         }
         finally
         {
@@ -401,19 +456,11 @@ public sealed class ReportsControl : UserControl
                 writer.WriteLine(string.Join(",", row.Select(EscapeCsvValue)));
             }
 
-            MessageBox.Show(
-                "The report was exported successfully.",
-                "Export Complete",
-                MessageBoxButtons.OK,
-                MessageBoxIcon.Information);
+            Ui.Info("The report was exported successfully.", "Export Complete");
         }
         catch (Exception ex)
         {
-            MessageBox.Show(
-                "The report could not be exported.\n" + ex.Message,
-                "Export Error",
-                MessageBoxButtons.OK,
-                MessageBoxIcon.Error);
+            Ui.Error("The report could not be exported.\n" + ex.Message, "Export Error");
         }
     }
 
