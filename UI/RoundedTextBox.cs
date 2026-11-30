@@ -11,6 +11,7 @@ namespace FinalProjectFleetLink.UI
     public class RoundedTextBox : UserControl
     {
         private readonly TextBox _innerTextBox;
+        private readonly Button _trailingButton;
         private int _borderRadius = 8;
         private Color _borderColor = AppTheme.BorderDefault;
         private Color _focusBorderColor = AppTheme.FocusBorder;
@@ -34,12 +35,6 @@ namespace FinalProjectFleetLink.UI
                      ControlStyles.ResizeRedraw | 
                      ControlStyles.SupportsTransparentBackColor, true);
 
-            BackColor = Color.White;
-            ForeColor = AppTheme.TextPrimary;
-            Font = AppTheme.BodyRegular;
-            Size = new Size(280, 44);
-            Padding = new Padding(12, 10, 12, 10);
-
             _innerTextBox = new TextBox
             {
                 BorderStyle = BorderStyle.None,
@@ -51,12 +46,43 @@ namespace FinalProjectFleetLink.UI
                 TabStop = true
             };
 
+            BackColor = Color.White;
+            ForeColor = AppTheme.TextPrimary;
+            Font = AppTheme.BodyRegular;
+            Size = new Size(280, 44);
+            Padding = new Padding(12, 10, 12, 10);
+
+            _trailingButton = new Button
+            {
+                FlatStyle = FlatStyle.Flat,
+                BackColor = Color.Transparent,
+                Cursor = Cursors.Hand,
+                Visible = false,
+                TabStop = false,
+                AccessibleName = "Toggle password visibility"
+            };
+            _trailingButton.FlatAppearance.BorderSize = 0;
+            _trailingButton.FlatAppearance.MouseDownBackColor = Color.Transparent;
+            _trailingButton.FlatAppearance.MouseOverBackColor = Color.Transparent;
+            _trailingButton.Click += (s, e) =>
+            {
+                if (_isPassword)
+                {
+                    SetPasswordRevealed(!_isPasswordRevealed);
+                }
+                TrailingButtonClicked?.Invoke(this, EventArgs.Empty);
+            };
+            _trailingButton.Paint += TrailingButton_Paint;
+            _trailingButton.GotFocus += (s, e) => _trailingButton.Invalidate();
+            _trailingButton.LostFocus += (s, e) => _trailingButton.Invalidate();
+
             _innerTextBox.GotFocus += (s, e) => { Invalidate(); };
             _innerTextBox.LostFocus += (s, e) => { Invalidate(); };
             _innerTextBox.KeyDown += InnerTextBox_KeyDown;
             _innerTextBox.TextChanged += (s, e) => { OnTextChanged(e); Invalidate(); };
 
             Controls.Add(_innerTextBox);
+            Controls.Add(_trailingButton);
             UpdateInnerLayout();
         }
 
@@ -207,8 +233,11 @@ namespace FinalProjectFleetLink.UI
         protected override void OnFontChanged(EventArgs e)
         {
             base.OnFontChanged(e);
-            _innerTextBox.Font = Font;
-            UpdateInnerLayout();
+            if (_innerTextBox != null)
+            {
+                _innerTextBox.Font = Font;
+                UpdateInnerLayout();
+            }
         }
 
         private Rectangle GetTrailingButtonRect()
@@ -220,6 +249,22 @@ namespace FinalProjectFleetLink.UI
 
         private void UpdateInnerLayout()
         {
+            if (_trailingButton != null)
+            {
+                if (_hasTrailingButton)
+                {
+                    _trailingButton.Visible = true;
+                    _trailingButton.TabStop = true;
+                    var btnRect = GetTrailingButtonRect();
+                    _trailingButton.SetBounds(btnRect.X, btnRect.Y, btnRect.Width, btnRect.Height);
+                }
+                else
+                {
+                    _trailingButton.Visible = false;
+                    _trailingButton.TabStop = false;
+                }
+            }
+
             int leftPadding = 12;
             if (!string.IsNullOrEmpty(_leadingIcon))
             {
@@ -237,6 +282,31 @@ namespace FinalProjectFleetLink.UI
 
             _innerTextBox.Location = new Point(leftPadding, top);
             _innerTextBox.Width = Math.Max(10, Width - leftPadding - rightPadding);
+        }
+
+        private void TrailingButton_Paint(object? sender, PaintEventArgs e)
+        {
+            var g = e.Graphics;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
+
+            string iconGlyph = _isPasswordRevealed ? Icons.EyeSlash : Icons.EyeOpen;
+            Color eyeColor = _trailingButton.Focused || _trailingButtonHovered ? AppTheme.AmberAccent : AppTheme.TextSecondary;
+
+            using var iconFont = AppTheme.GetIconFont(10.5f);
+            using var eyeBrush = new SolidBrush(eyeColor);
+            var sf = new StringFormat
+            {
+                Alignment = StringAlignment.Center,
+                LineAlignment = StringAlignment.Center
+            };
+            g.DrawString(iconGlyph, iconFont, eyeBrush, new Rectangle(0, 0, _trailingButton.Width, _trailingButton.Height), sf);
+
+            if (_trailingButton.Focused)
+            {
+                using var focusPen = new Pen(AppTheme.AmberAccent, 1f) { DashStyle = DashStyle.Dot };
+                g.DrawRectangle(focusPen, 3, 3, _trailingButton.Width - 7, _trailingButton.Height - 7);
+            }
         }
 
         protected override void OnMouseEnter(EventArgs e)
@@ -346,22 +416,7 @@ namespace FinalProjectFleetLink.UI
                 g.DrawString(_placeholderText, Font, placeholderBrush, placeholderRect, sf);
             }
 
-            // Draw Trailing Eye Icon
-            if (_hasTrailingButton)
-            {
-                var btnRect = GetTrailingButtonRect();
-                string iconGlyph = _isPasswordRevealed ? Icons.EyeSlash : Icons.EyeOpen;
-                Color eyeColor = _trailingButtonHovered ? AppTheme.AmberAccent : AppTheme.TextSecondary;
-
-                using var iconFont = AppTheme.GetIconFont(10.5f);
-                using var eyeBrush = new SolidBrush(eyeColor);
-                var sf = new StringFormat
-                {
-                    Alignment = StringAlignment.Center,
-                    LineAlignment = StringAlignment.Center
-                };
-                g.DrawString(iconGlyph, iconFont, eyeBrush, btnRect, sf);
-            }
+            // Trailing eye icon is handled and rendered by _trailingButton control
         }
 
         private static GraphicsPath CreateRoundedRectangle(Rectangle rect, int radius)

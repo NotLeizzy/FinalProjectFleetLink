@@ -26,7 +26,7 @@ namespace FinalProjectFleetLink
                 return;
             }
 
-            Application.Run(new Forms.LoginForm());
+            Application.Run(new Forms.NewLoginForm());
         }
     }
 }
