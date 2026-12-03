@@ -48,6 +48,7 @@ public sealed class TripShipmentService
         CargoType? cargoType)
     {
         EnsureDispatcherAccess();
+        ValidateIdentifier(tripId, "trip");
         await using var db = DbContextFactory.Create();
         var trip = await GetScopedTripQuery(db)
             .Include(item => item.Vehicle)
@@ -114,6 +115,8 @@ public sealed class TripShipmentService
     public async Task<TripShipmentActionResult> AddAsync(int tripId, int shipmentId)
     {
         EnsureDispatcherAccess();
+        ValidateIdentifier(tripId, "trip");
+        ValidateIdentifier(shipmentId, "shipment");
         await using var db = DbContextFactory.Create();
         var trip = await GetScopedTripQuery(db)
             .Include(item => item.Vehicle)
@@ -167,14 +170,20 @@ public sealed class TripShipmentService
         await using var transaction = await db.Database.BeginTransactionAsync();
         shipment.Status = (int)ShipmentStatus.Assigned;
         trip.Shipments.Add(shipment);
-        await db.SaveChangesAsync();
-        await transaction.CommitAsync();
+        await ServiceErrors.ExecuteDatabaseAsync(
+            () => db.SaveChangesAsync(),
+            "add the shipment to the trip");
+        await ServiceErrors.ExecuteDatabaseAsync(
+            () => transaction.CommitAsync(),
+            "complete adding the shipment to the trip");
         return new TripShipmentActionResult(true);
     }
 
     public async Task<TripShipmentActionResult> RemoveAsync(int tripId, int shipmentId)
     {
         EnsureDispatcherAccess();
+        ValidateIdentifier(tripId, "trip");
+        ValidateIdentifier(shipmentId, "shipment");
         await using var db = DbContextFactory.Create();
         var trip = await GetScopedTripQuery(db)
             .Include(item => item.Shipments)
@@ -196,8 +205,12 @@ public sealed class TripShipmentService
         await using var transaction = await db.Database.BeginTransactionAsync();
         trip.Shipments.Remove(shipment);
         shipment.Status = (int)ShipmentStatus.Pending;
-        await db.SaveChangesAsync();
-        await transaction.CommitAsync();
+        await ServiceErrors.ExecuteDatabaseAsync(
+            () => db.SaveChangesAsync(),
+            "remove the shipment from the trip");
+        await ServiceErrors.ExecuteDatabaseAsync(
+            () => transaction.CommitAsync(),
+            "complete removing the shipment from the trip");
         return new TripShipmentActionResult(true);
     }
 
@@ -246,6 +259,12 @@ public sealed class TripShipmentService
         (ShipmentStatus)shipment.Status);
 
     private static TripShipmentActionResult Failure(string message) => new(false, message);
+
+    private static void ValidateIdentifier(int identifier, string entityName)
+    {
+        if (identifier <= 0)
+            throw new ArgumentException($"A valid {entityName} is required.");
+    }
 
     private static void EnsureDispatcherAccess()
     {

@@ -176,6 +176,7 @@ public sealed class AssignmentService
     public async Task<AssignmentOperationResult> AssignAsync(AssignmentRequest request, bool confirmWarnings)
     {
         EnsureAccess();
+        ValidateRequest(request);
         ValidateStartDate(request.StartDate);
         await using var db = DbContextFactory.Create();
         var vehicle = await GetScopedVehicleAsync(db, request.VehicleId);
@@ -211,7 +212,9 @@ public sealed class AssignmentService
             StartDate = request.StartDate,
             EndDate = null
         });
-        await db.SaveChangesAsync();
+        await ServiceErrors.ExecuteDatabaseAsync(
+            () => db.SaveChangesAsync(),
+            "create the vehicle assignment");
         return new AssignmentOperationResult(true);
     }
 
@@ -220,6 +223,7 @@ public sealed class AssignmentService
         bool confirmWarnings)
     {
         EnsureAccess();
+        ValidateRequest(request);
         ValidateStartDate(request.StartDate);
         await using var db = DbContextFactory.Create();
         var vehicle = await GetScopedVehicleAsync(db, request.VehicleId);
@@ -274,8 +278,12 @@ public sealed class AssignmentService
             StartDate = request.StartDate
         };
         db.VehicleAssignments.Add(replacement);
-        await db.SaveChangesAsync();
-        await transaction.CommitAsync();
+        await ServiceErrors.ExecuteDatabaseAsync(
+            () => db.SaveChangesAsync(),
+            "reassign the vehicle");
+        await ServiceErrors.ExecuteDatabaseAsync(
+            () => transaction.CommitAsync(),
+            "complete the vehicle reassignment");
         return new AssignmentOperationResult(true, AssignmentId: replacement.AssignmentId);
     }
 
@@ -284,6 +292,7 @@ public sealed class AssignmentService
         DateOnly endDate)
     {
         EnsureAccess();
+        ValidateIdentifier(assignmentId, "assignment");
         if (endDate > DateOnly.FromDateTime(DateTime.Now))
         {
             return Failure("End Date cannot be in the future.");
@@ -303,8 +312,26 @@ public sealed class AssignmentService
         }
         await EnsureNoUnfinishedTripAsync(db, assignment.VehicleId, assignment.DriverId);
         assignment.EndDate = endDate;
-        await db.SaveChangesAsync();
+        await ServiceErrors.ExecuteDatabaseAsync(
+            () => db.SaveChangesAsync(),
+            "end the vehicle assignment");
         return new AssignmentOperationResult(true);
+    }
+
+    private static void ValidateRequest(AssignmentRequest request)
+    {
+        if (request.VehicleId <= 0)
+            throw new ArgumentException("A valid vehicle is required.");
+        if (request.DriverId <= 0)
+            throw new ArgumentException("A valid driver is required.");
+        if (request.StartDate == default)
+            throw new ArgumentException("Start Date is required.");
+    }
+
+    private static void ValidateIdentifier(int identifier, string entityName)
+    {
+        if (identifier <= 0)
+            throw new ArgumentException($"A valid {entityName} is required.");
     }
 
     private static IQueryable<AssignmentListItem> ProjectAssignments(IQueryable<VehicleAssignment> query)

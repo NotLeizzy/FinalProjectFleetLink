@@ -73,6 +73,16 @@ public sealed class DispatchService
             await transaction.RollbackAsync();
             return new DispatchOperationResult(false, [], "This trip was already dispatched");
         }
+        catch (DbUpdateException exception)
+        {
+            await transaction.RollbackAsync();
+            throw ServiceErrors.Database("dispatch the trip", exception);
+        }
+        catch (SqlException exception)
+        {
+            await transaction.RollbackAsync();
+            throw ServiceErrors.Database("dispatch the trip", exception);
+        }
         catch
         {
             await transaction.RollbackAsync();

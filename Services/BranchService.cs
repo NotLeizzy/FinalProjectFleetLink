@@ -117,13 +117,16 @@ public sealed class BranchService
             IsActive = true
         };
         db.Branches.Add(branch);
-        await db.SaveChangesAsync();
+        await ServiceErrors.ExecuteDatabaseAsync(
+            () => db.SaveChangesAsync(),
+            "create the branch");
         return branch.BranchId;
     }
 
     public async Task UpdateAsync(int branchId, BranchRequest request)
     {
         EnsureHeadOfficeAdministrator();
+        ValidateIdentifier(branchId, "branch");
         var normalized = ValidateRequest(request);
 
         await using var db = DbContextFactory.Create();
@@ -142,12 +145,15 @@ public sealed class BranchService
 
         branch.BranchName = normalized.BranchName;
         branch.Address = normalized.Address;
-        await db.SaveChangesAsync();
+        await ServiceErrors.ExecuteDatabaseAsync(
+            () => db.SaveChangesAsync(),
+            "update the branch");
     }
 
     public async Task<BranchDeactivationCheck> CheckDeactivationAsync(int branchId)
     {
         EnsureHeadOfficeAdministrator();
+        ValidateIdentifier(branchId, "branch");
         await using var db = DbContextFactory.Create();
         return await BuildDeactivationCheckAsync(db, branchId);
     }
@@ -155,6 +161,7 @@ public sealed class BranchService
     public async Task<BranchActionResult> DeactivateAsync(int branchId, bool allowActiveUsers)
     {
         EnsureHeadOfficeAdministrator();
+        ValidateIdentifier(branchId, "branch");
         await using var db = DbContextFactory.Create();
         var check = await BuildDeactivationCheckAsync(db, branchId);
 
@@ -184,18 +191,23 @@ public sealed class BranchService
 
         var branch = await db.Branches.SingleAsync(item => item.BranchId == branchId);
         branch.IsActive = false;
-        await db.SaveChangesAsync();
+        await ServiceErrors.ExecuteDatabaseAsync(
+            () => db.SaveChangesAsync(),
+            "deactivate the branch");
         return new BranchActionResult(true, null, check);
     }
 
     public async Task ActivateAsync(int branchId)
     {
         EnsureHeadOfficeAdministrator();
+        ValidateIdentifier(branchId, "branch");
         await using var db = DbContextFactory.Create();
         var branch = await db.Branches.SingleOrDefaultAsync(item => item.BranchId == branchId)
             ?? throw new InvalidOperationException("The selected branch was not found.");
         branch.IsActive = true;
-        await db.SaveChangesAsync();
+        await ServiceErrors.ExecuteDatabaseAsync(
+            () => db.SaveChangesAsync(),
+            "activate the branch");
     }
 
     private static async Task<BranchDeactivationCheck> BuildDeactivationCheckAsync(
@@ -238,8 +250,9 @@ public sealed class BranchService
 
     private static BranchRequest ValidateRequest(BranchRequest request)
     {
-        var code = request.BranchCode.Trim().ToUpperInvariant();
-        var name = request.BranchName.Trim();
+        ArgumentNullException.ThrowIfNull(request);
+        var code = (request.BranchCode ?? string.Empty).Trim().ToUpperInvariant();
+        var name = (request.BranchName ?? string.Empty).Trim();
         var address = string.IsNullOrWhiteSpace(request.Address) ? null : request.Address.Trim();
 
         if (code.Length == 0 || code.Length > 10 || !BranchCodePattern.IsMatch(code))
@@ -256,6 +269,14 @@ public sealed class BranchService
         }
 
         return new BranchRequest(code, name, address);
+    }
+
+    private static void ValidateIdentifier(int identifier, string entityName)
+    {
+        if (identifier <= 0)
+        {
+            throw new ArgumentException($"A valid {entityName} is required.");
+        }
     }
 
     private static async Task<bool> BranchCodeExistsAsync(

@@ -68,6 +68,7 @@ public sealed class MaintenanceService
     public async Task<VehicleMaintenanceHistory?> GetVehicleHistoryAsync(int vehicleId)
     {
         EnsureViewAccess();
+        ValidateIdentifier(vehicleId, "vehicle");
         await using var db = DbContextFactory.Create();
         var vehicle = await db.Vehicles
             .AsNoTracking()
@@ -182,6 +183,7 @@ public sealed class MaintenanceService
     public async Task<MaintenanceListItem?> GetByIdAsync(int maintenanceId)
     {
         EnsureViewAccess();
+        ValidateIdentifier(maintenanceId, "maintenance record");
         await using var db = DbContextFactory.Create();
         var item = await db.Maintenances
             .AsNoTracking()
@@ -248,13 +250,16 @@ public sealed class MaintenanceService
             Notes = NormalizeNotes(request.Notes),
             ScheduledByUserId = Session.CurrentUser!.UserId
         });
-        await db.SaveChangesAsync();
+        await ServiceErrors.ExecuteDatabaseAsync(
+            () => db.SaveChangesAsync(),
+            "schedule maintenance");
         return new MaintenanceActionResult(true);
     }
 
     public async Task<MaintenanceActionResult> EditAsync(int maintenanceId, MaintenanceRequest request)
     {
         EnsureScheduleAccess();
+        ValidateIdentifier(maintenanceId, "maintenance record");
         ValidateRequest(request, creating: false);
         await using var db = DbContextFactory.Create();
         var item = await db.Maintenances
@@ -288,13 +293,16 @@ public sealed class MaintenanceService
         item.ScheduledDate = request.ScheduledDate;
         item.DueOdometer = request.DueOdometer;
         item.Notes = NormalizeNotes(request.Notes);
-        await db.SaveChangesAsync();
+        await ServiceErrors.ExecuteDatabaseAsync(
+            () => db.SaveChangesAsync(),
+            "update maintenance");
         return new MaintenanceActionResult(true);
     }
 
     public async Task<MaintenanceActionResult> UpdateInProgressNotesAsync(int maintenanceId, string? notes)
     {
         EnsureScheduleAccess();
+        ValidateIdentifier(maintenanceId, "maintenance record");
         var normalized = NormalizeNotes(notes);
         await using var db = DbContextFactory.Create();
         var item = await db.Maintenances
@@ -309,13 +317,16 @@ public sealed class MaintenanceService
             return Failure("Only InProgress maintenance records can have their notes edited.");
         }
         item.Notes = normalized;
-        await db.SaveChangesAsync();
+        await ServiceErrors.ExecuteDatabaseAsync(
+            () => db.SaveChangesAsync(),
+            "update maintenance notes");
         return new MaintenanceActionResult(true);
     }
 
     public async Task<MaintenanceActionResult> CancelAsync(int maintenanceId, string reason)
     {
         EnsureScheduleAccess();
+        ValidateIdentifier(maintenanceId, "maintenance record");
         if (string.IsNullOrWhiteSpace(reason))
         {
             return Failure("A cancellation reason is required.");
@@ -348,14 +359,19 @@ public sealed class MaintenanceService
         {
             item.Vehicle.Status = (int)VehicleStatus.Available;
         }
-        await db.SaveChangesAsync();
-        await transaction.CommitAsync();
+        await ServiceErrors.ExecuteDatabaseAsync(
+            () => db.SaveChangesAsync(),
+            "cancel maintenance");
+        await ServiceErrors.ExecuteDatabaseAsync(
+            () => transaction.CommitAsync(),
+            "complete maintenance cancellation");
         return new MaintenanceActionResult(true);
     }
 
     public async Task<MaintenanceActionResult> StartWorkAsync(int maintenanceId)
     {
         EnsureOfficerAccess();
+        ValidateIdentifier(maintenanceId, "maintenance record");
         await using var db = DbContextFactory.Create();
         var item = await db.Maintenances
             .ForCurrentBranch()
@@ -381,14 +397,20 @@ public sealed class MaintenanceService
         await using var transaction = await db.Database.BeginTransactionAsync();
         item.Status = (int)MaintenanceStatus.InProgress;
         item.Vehicle.Status = (int)VehicleStatus.InMaintenance;
-        await db.SaveChangesAsync();
-        await transaction.CommitAsync();
+        await ServiceErrors.ExecuteDatabaseAsync(
+            () => db.SaveChangesAsync(),
+            "start maintenance work");
+        await ServiceErrors.ExecuteDatabaseAsync(
+            () => transaction.CommitAsync(),
+            "complete starting maintenance work");
         return new MaintenanceActionResult(true);
     }
 
     public async Task<MaintenanceActionResult> RecordServiceAsync(int maintenanceId, ServiceRecordRequest request)
     {
         EnsureOfficerAccess();
+        ValidateIdentifier(maintenanceId, "maintenance record");
+        ArgumentNullException.ThrowIfNull(request);
         if (request.CompletedDate == default)
         {
             return Failure("Completed date is required.");
@@ -431,8 +453,12 @@ public sealed class MaintenanceService
         {
             item.Vehicle.Status = (int)VehicleStatus.Available;
         }
-        await db.SaveChangesAsync();
-        await transaction.CommitAsync();
+        await ServiceErrors.ExecuteDatabaseAsync(
+            () => db.SaveChangesAsync(),
+            "record maintenance service");
+        await ServiceErrors.ExecuteDatabaseAsync(
+            () => transaction.CommitAsync(),
+            "complete recording maintenance service");
         return new MaintenanceActionResult(true);
     }
 
@@ -484,6 +510,7 @@ public sealed class MaintenanceService
 
     private static void ValidateRequest(MaintenanceRequest request, bool creating)
     {
+        ArgumentNullException.ThrowIfNull(request);
         if (request.VehicleId <= 0)
         {
             throw new ArgumentException("Vehicle is required.");
@@ -511,6 +538,12 @@ public sealed class MaintenanceService
     }
 
     private static string? NormalizeNotes(string? notes) => string.IsNullOrWhiteSpace(notes) ? null : notes.Trim();
+
+    private static void ValidateIdentifier(int identifier, string entityName)
+    {
+        if (identifier <= 0)
+            throw new ArgumentException($"A valid {entityName} is required.");
+    }
 
     private static string? AppendCancellationReason(string? notes, string reason)
     {

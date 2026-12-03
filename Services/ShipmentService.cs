@@ -137,6 +137,7 @@ public sealed class ShipmentService
         ValidateBranch(normalized.BranchId);
 
         await using var db = DbContextFactory.Create();
+        await EnsureActiveBranchAsync(db, normalized.BranchId);
         if (await ReferenceExistsAsync(db, normalized.ReferenceNo, null))
         {
             return Failure("Reference No already exists.");
@@ -154,17 +155,21 @@ public sealed class ShipmentService
             Status = (int)ShipmentStatus.Pending,
             CreatedAt = DateTime.Now
         });
-        await db.SaveChangesAsync();
+        await ServiceErrors.ExecuteDatabaseAsync(
+            () => db.SaveChangesAsync(),
+            "create the shipment");
         return new ShipmentActionResult(true);
     }
 
     public async Task<ShipmentActionResult> UpdateAsync(int shipmentId, ShipmentRequest request)
     {
         EnsureDispatcherAccess();
+        ValidateIdentifier(shipmentId, "shipment");
         var normalized = ValidateRequest(request);
         ValidateBranch(normalized.BranchId);
 
         await using var db = DbContextFactory.Create();
+        await EnsureActiveBranchAsync(db, normalized.BranchId);
         var shipment = await db.Shipments
             .ForCurrentBranch()
             .SingleOrDefaultAsync(item => item.ShipmentId == shipmentId);
@@ -188,13 +193,16 @@ public sealed class ShipmentService
         shipment.CargoType = (int)normalized.CargoType;
         shipment.Origin = normalized.Origin;
         shipment.Destination = normalized.Destination;
-        await db.SaveChangesAsync();
+        await ServiceErrors.ExecuteDatabaseAsync(
+            () => db.SaveChangesAsync(),
+            "update the shipment");
         return new ShipmentActionResult(true);
     }
 
     public async Task<ShipmentActionResult> CancelAsync(int shipmentId)
     {
         EnsureDispatcherAccess();
+        ValidateIdentifier(shipmentId, "shipment");
         await using var db = DbContextFactory.Create();
         var shipment = await db.Shipments
             .ForCurrentBranch()
@@ -209,22 +217,29 @@ public sealed class ShipmentService
         }
 
         shipment.Status = (int)ShipmentStatus.Cancelled;
-        await db.SaveChangesAsync();
+        await ServiceErrors.ExecuteDatabaseAsync(
+            () => db.SaveChangesAsync(),
+            "cancel the shipment");
         return new ShipmentActionResult(true);
     }
 
     private static ShipmentRequest ValidateRequest(ShipmentRequest request)
     {
-        var referenceNo = request.ReferenceNo.Trim().ToUpperInvariant();
+        ArgumentNullException.ThrowIfNull(request);
+        var referenceNo = (request.ReferenceNo ?? string.Empty).Trim().ToUpperInvariant();
         var description = string.IsNullOrWhiteSpace(request.Description)
             ? null
             : request.Description.Trim();
-        var origin = request.Origin.Trim();
-        var destination = request.Destination.Trim();
+        var origin = (request.Origin ?? string.Empty).Trim();
+        var destination = (request.Destination ?? string.Empty).Trim();
 
         if (referenceNo.Length == 0 || referenceNo.Length > 30)
         {
             throw new ArgumentException("Reference No is required and must be at most 30 characters.");
+        }
+        if (request.WeightKg > 99999999.99m)
+        {
+            throw new ArgumentException("Weight exceeds the maximum supported value.");
         }
         if (description is not null && description.Length > 200)
         {
@@ -274,6 +289,22 @@ public sealed class ShipmentService
         {
             throw new UnauthorizedAccessException("The selected branch is outside your access scope.");
         }
+    }
+
+    private static void ValidateIdentifier(int identifier, string entityName)
+    {
+        if (identifier <= 0)
+            throw new ArgumentException($"A valid {entityName} is required.");
+    }
+
+    private static async Task EnsureActiveBranchAsync(FleetLinkDbContext db, int branchId)
+    {
+        var branch = await db.Branches.AsNoTracking()
+            .SingleOrDefaultAsync(item => item.BranchId == branchId);
+        if (branch is null)
+            throw new InvalidOperationException("The selected branch was not found.");
+        if (!branch.IsActive)
+            throw new InvalidOperationException("The selected branch is inactive.");
     }
 
     private static void ValidateDateRange(DateTime? createdFrom, DateTime? createdTo)

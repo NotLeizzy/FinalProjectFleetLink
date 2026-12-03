@@ -24,6 +24,7 @@ public sealed class MaintenanceWorkService
     public async Task<StartWorkResult> StartWorkAsync(int maintenanceId)
     {
         EnsureMaintenanceOfficer();
+        ValidateIdentifier(maintenanceId);
         await using var db = DbContextFactory.Create();
         var item = await db.Maintenances
             .ForCurrentBranch()
@@ -74,8 +75,12 @@ public sealed class MaintenanceWorkService
         {
             item.Status = (int)MaintenanceStatus.InProgress;
             item.Vehicle.Status = (int)VehicleStatus.InMaintenance;
-            await db.SaveChangesAsync();
-            await transaction.CommitAsync();
+            await ServiceErrors.ExecuteDatabaseAsync(
+                () => db.SaveChangesAsync(),
+                "start maintenance work");
+            await ServiceErrors.ExecuteDatabaseAsync(
+                () => transaction.CommitAsync(),
+                "complete starting maintenance work");
             return new StartWorkResult(true, ScheduledTripsWarning: scheduledTrips);
         }
         catch
@@ -88,10 +93,16 @@ public sealed class MaintenanceWorkService
     public async Task<RecordServiceResult> RecordServiceAsync(int maintenanceId, ServiceRecordRequest request)
     {
         EnsureMaintenanceOfficer();
+        ValidateIdentifier(maintenanceId);
+        ArgumentNullException.ThrowIfNull(request);
         var today = DateOnly.FromDateTime(DateTime.Now);
         if (request.CompletedDate == default)
         {
             return new RecordServiceResult(false, "Completed date is required.");
+        }
+        if (request.Cost.HasValue && request.Cost.Value > 99999999.99m)
+        {
+            return new RecordServiceResult(false, "Cost exceeds the maximum supported value.");
         }
         if (request.CompletedDate > today)
         {
@@ -142,8 +153,12 @@ public sealed class MaintenanceWorkService
             {
                 item.Vehicle.Status = (int)VehicleStatus.Available;
             }
-            await db.SaveChangesAsync();
-            await transaction.CommitAsync();
+            await ServiceErrors.ExecuteDatabaseAsync(
+                () => db.SaveChangesAsync(),
+                "record maintenance service");
+            await ServiceErrors.ExecuteDatabaseAsync(
+                () => transaction.CommitAsync(),
+                "complete recording maintenance service");
             return new RecordServiceResult(true, backDated ? "The service was recorded with a back-dated odometer." : null);
         }
         catch
@@ -158,6 +173,12 @@ public sealed class MaintenanceWorkService
         .AnyAsync(record => record.VehicleId == vehicleId
             && record.MaintenanceId != excludedId
             && record.Status == (int)MaintenanceStatus.InProgress);
+
+    private static void ValidateIdentifier(int identifier)
+    {
+        if (identifier <= 0)
+            throw new ArgumentException("A valid maintenance record is required.");
+    }
 
     private static void EnsureMaintenanceOfficer()
     {

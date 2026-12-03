@@ -119,6 +119,7 @@ public sealed class DriverService
         EnsureBranchScope(req.BranchId);
 
         await using var db = DbContextFactory.Create();
+        await EnsureActiveBranchAsync(db, req.BranchId);
         if (await LicenseExistsAsync(db, req.LicenseNo, null))
             throw new InvalidOperationException("A driver with this license number already exists.");
 
@@ -132,7 +133,9 @@ public sealed class DriverService
             Status = (int)DriverStatus.Active
         };
         db.Drivers.Add(driver);
-        await db.SaveChangesAsync();
+        await ServiceErrors.ExecuteDatabaseAsync(
+            () => db.SaveChangesAsync(),
+            "create the driver");
         return driver.DriverId;
     }
 
@@ -141,10 +144,12 @@ public sealed class DriverService
     public async Task UpdateAsync(int driverId, DriverRequest request)
     {
         EnsureCanEdit();
+        ValidateIdentifier(driverId, "driver");
         var req = Validate(request);
         EnsureBranchScope(req.BranchId);
 
         await using var db = DbContextFactory.Create();
+        await EnsureActiveBranchAsync(db, req.BranchId);
         var driver = await db.Drivers.SingleOrDefaultAsync(d => d.DriverId == driverId)
             ?? throw new InvalidOperationException("The selected driver was not found.");
         EnsureBranchScope(driver.BranchId);
@@ -174,7 +179,9 @@ public sealed class DriverService
         driver.LicenseExpiry = req.LicenseExpiry;
         driver.ContactNo = string.IsNullOrWhiteSpace(req.ContactNo) ? null : req.ContactNo.Trim();
         driver.Status = req.Status;
-        await db.SaveChangesAsync();
+        await ServiceErrors.ExecuteDatabaseAsync(
+            () => db.SaveChangesAsync(),
+            "update the driver");
     }
 
     // ── Deactivate / Activate ───────────────────────────────────────────
@@ -182,6 +189,7 @@ public sealed class DriverService
     public async Task<string?> DeactivateAsync(int driverId)
     {
         EnsureCanEdit();
+        ValidateIdentifier(driverId, "driver");
         await using var db = DbContextFactory.Create();
         var driver = await db.Drivers.SingleOrDefaultAsync(d => d.DriverId == driverId)
             ?? throw new InvalidOperationException("The selected driver was not found.");
@@ -192,25 +200,31 @@ public sealed class DriverService
             return $"Driver cannot be deactivated: {blocking}";
 
         driver.Status = (int)DriverStatus.Inactive;
-        await db.SaveChangesAsync();
+        await ServiceErrors.ExecuteDatabaseAsync(
+            () => db.SaveChangesAsync(),
+            "deactivate the driver");
         return null;
     }
 
     public async Task ActivateAsync(int driverId)
     {
         EnsureCanEdit();
+        ValidateIdentifier(driverId, "driver");
         await using var db = DbContextFactory.Create();
         var driver = await db.Drivers.SingleOrDefaultAsync(d => d.DriverId == driverId)
             ?? throw new InvalidOperationException("The selected driver was not found.");
         EnsureBranchScope(driver.BranchId);
         driver.Status = (int)DriverStatus.Active;
-        await db.SaveChangesAsync();
+        await ServiceErrors.ExecuteDatabaseAsync(
+            () => db.SaveChangesAsync(),
+            "activate the driver");
     }
 
     /// <summary>Soft-delete when related records exist.</summary>
     public async Task<string?> DeleteAsync(int driverId)
     {
         EnsureCanEdit();
+        ValidateIdentifier(driverId, "driver");
         await using var db = DbContextFactory.Create();
         var driver = await db.Drivers.SingleOrDefaultAsync(d => d.DriverId == driverId)
             ?? throw new InvalidOperationException("The selected driver was not found.");
@@ -226,12 +240,16 @@ public sealed class DriverService
         if (hasRecords)
         {
             driver.Status = (int)DriverStatus.Inactive;
-            await db.SaveChangesAsync();
+            await ServiceErrors.ExecuteDatabaseAsync(
+                () => db.SaveChangesAsync(),
+                "retire the driver");
             return "This driver has related records and cannot be permanently deleted. They have been set to Inactive instead.";
         }
 
         db.Drivers.Remove(driver);
-        await db.SaveChangesAsync();
+        await ServiceErrors.ExecuteDatabaseAsync(
+            () => db.SaveChangesAsync(),
+            "delete the driver");
         return null;
     }
 
@@ -259,10 +277,36 @@ public sealed class DriverService
         if (r.ContactNo is not null && r.ContactNo.Trim().Length > 20)
             throw new ArgumentException("Contact number must be at most 20 characters.");
 
+        if (!Enum.IsDefined(typeof(DriverStatus), r.Status))
+            throw new ArgumentException("Please select a valid driver status.");
+
+        if (r.LicenseExpiry == default)
+            throw new ArgumentException("License expiry date is required.");
+
+        if (r.LicenseExpiry < DateOnly.FromDateTime(DateTime.Now)
+            && r.Status != (int)DriverStatus.Inactive)
+            throw new ArgumentException("License expiry date cannot be in the past for an active driver.");
+
         if (r.BranchId <= 0)
             throw new ArgumentException("Please select a branch.");
 
         return r with { FullName = name, LicenseNo = license };
+    }
+
+    private static void ValidateIdentifier(int identifier, string entityName)
+    {
+        if (identifier <= 0)
+            throw new ArgumentException($"A valid {entityName} is required.");
+    }
+
+    private static async Task EnsureActiveBranchAsync(FleetLinkDbContext db, int branchId)
+    {
+        var branch = await db.Branches.AsNoTracking()
+            .SingleOrDefaultAsync(item => item.BranchId == branchId);
+        if (branch is null)
+            throw new InvalidOperationException("The selected branch was not found.");
+        if (!branch.IsActive)
+            throw new InvalidOperationException("The selected branch is inactive.");
     }
 
     private static async Task<bool> LicenseExistsAsync(FleetLinkDbContext db, string licenseNo, int? excludeId)

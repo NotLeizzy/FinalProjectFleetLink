@@ -133,6 +133,7 @@ public sealed class VehicleService
         EnsureBranchScope(req.BranchId);
 
         await using var db = DbContextFactory.Create();
+        await EnsureActiveBranchAsync(db, req.BranchId);
         if (await PlateExistsAsync(db, req.PlateNo, null))
             throw new InvalidOperationException("A vehicle with this plate number already exists.");
 
@@ -149,7 +150,9 @@ public sealed class VehicleService
             Status = (int)VehicleStatus.Available
         };
         db.Vehicles.Add(vehicle);
-        await db.SaveChangesAsync();
+        await ServiceErrors.ExecuteDatabaseAsync(
+            () => db.SaveChangesAsync(),
+            "create the vehicle");
         return vehicle.VehicleId;
     }
 
@@ -158,10 +161,12 @@ public sealed class VehicleService
     public async Task UpdateAsync(int vehicleId, VehicleRequest request)
     {
         EnsureCanEdit();
+        ValidateIdentifier(vehicleId, "vehicle");
         var req = Validate(request);
         EnsureBranchScope(req.BranchId);
 
         await using var db = DbContextFactory.Create();
+        await EnsureActiveBranchAsync(db, req.BranchId);
         var vehicle = await db.Vehicles.SingleOrDefaultAsync(v => v.VehicleId == vehicleId)
             ?? throw new InvalidOperationException("The selected vehicle was not found.");
         EnsureBranchScope(vehicle.BranchId);
@@ -194,7 +199,9 @@ public sealed class VehicleService
         vehicle.ExpectedKmPerLiter = req.ExpectedKmPerLiter;
         vehicle.CurrentOdometer = req.CurrentOdometer;
         vehicle.Status = req.Status;
-        await db.SaveChangesAsync();
+        await ServiceErrors.ExecuteDatabaseAsync(
+            () => db.SaveChangesAsync(),
+            "update the vehicle");
     }
 
     // ── Deactivate / Activate ───────────────────────────────────────────
@@ -202,6 +209,7 @@ public sealed class VehicleService
     public async Task<string?> DeactivateAsync(int vehicleId)
     {
         EnsureCanEdit();
+        ValidateIdentifier(vehicleId, "vehicle");
         await using var db = DbContextFactory.Create();
         var vehicle = await db.Vehicles
             .Include(v => v.Trips)
@@ -218,25 +226,31 @@ public sealed class VehicleService
             return $"Vehicle cannot be deactivated: {blocking}";
 
         vehicle.Status = (int)VehicleStatus.Inactive;
-        await db.SaveChangesAsync();
+        await ServiceErrors.ExecuteDatabaseAsync(
+            () => db.SaveChangesAsync(),
+            "deactivate the vehicle");
         return null; // success
     }
 
     public async Task ActivateAsync(int vehicleId)
     {
         EnsureCanEdit();
+        ValidateIdentifier(vehicleId, "vehicle");
         await using var db = DbContextFactory.Create();
         var vehicle = await db.Vehicles.SingleOrDefaultAsync(v => v.VehicleId == vehicleId)
             ?? throw new InvalidOperationException("The selected vehicle was not found.");
         EnsureBranchScope(vehicle.BranchId);
         vehicle.Status = (int)VehicleStatus.Available;
-        await db.SaveChangesAsync();
+        await ServiceErrors.ExecuteDatabaseAsync(
+            () => db.SaveChangesAsync(),
+            "activate the vehicle");
     }
 
     /// <summary>Soft-delete: sets to Inactive instead of removing rows.</summary>
     public async Task<string?> DeleteAsync(int vehicleId)
     {
         EnsureCanEdit();
+        ValidateIdentifier(vehicleId, "vehicle");
         await using var db = DbContextFactory.Create();
         var vehicle = await db.Vehicles.SingleOrDefaultAsync(v => v.VehicleId == vehicleId)
             ?? throw new InvalidOperationException("The selected vehicle was not found.");
@@ -254,12 +268,16 @@ public sealed class VehicleService
         if (hasRecords)
         {
             vehicle.Status = (int)VehicleStatus.Inactive;
-            await db.SaveChangesAsync();
+            await ServiceErrors.ExecuteDatabaseAsync(
+                () => db.SaveChangesAsync(),
+                "retire the vehicle");
             return "This vehicle has related records and cannot be permanently deleted. It has been set to Inactive instead.";
         }
 
         db.Vehicles.Remove(vehicle);
-        await db.SaveChangesAsync();
+        await ServiceErrors.ExecuteDatabaseAsync(
+            () => db.SaveChangesAsync(),
+            "delete the vehicle");
         return null;
     }
 
@@ -289,6 +307,9 @@ public sealed class VehicleService
         if (!Enum.IsDefined(typeof(VehicleType), r.VehicleType))
             throw new ArgumentException("Please select a valid vehicle type.");
 
+        if (!Enum.IsDefined(typeof(VehicleStatus), r.Status))
+            throw new ArgumentException("Please select a valid vehicle status.");
+
         if (r.MakeModel is not null && r.MakeModel.Trim().Length > 100)
             throw new ArgumentException("Make / Model must be at most 100 characters.");
 
@@ -301,10 +322,33 @@ public sealed class VehicleService
         if (r.CurrentOdometer < 0)
             throw new ArgumentException("Odometer reading must be zero or a positive number.");
 
+        if (r.RegistrationExpiry == default)
+            throw new ArgumentException("Registration expiry date is required.");
+
+        if (r.RegistrationExpiry < DateOnly.FromDateTime(DateTime.Now)
+            && r.Status != (int)VehicleStatus.Inactive)
+            throw new ArgumentException("Registration expiry date cannot be in the past for an active vehicle.");
+
         if (r.BranchId <= 0)
             throw new ArgumentException("Please select a branch.");
 
         return r with { PlateNo = plate };
+    }
+
+    private static void ValidateIdentifier(int identifier, string entityName)
+    {
+        if (identifier <= 0)
+            throw new ArgumentException($"A valid {entityName} is required.");
+    }
+
+    private static async Task EnsureActiveBranchAsync(FleetLinkDbContext db, int branchId)
+    {
+        var branch = await db.Branches.AsNoTracking()
+            .SingleOrDefaultAsync(item => item.BranchId == branchId);
+        if (branch is null)
+            throw new InvalidOperationException("The selected branch was not found.");
+        if (!branch.IsActive)
+            throw new InvalidOperationException("The selected branch is inactive.");
     }
 
     private static async Task<bool> PlateExistsAsync(FleetLinkDbContext db, string plateNo, int? excludeId)

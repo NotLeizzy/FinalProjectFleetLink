@@ -35,6 +35,7 @@ public sealed class TripStatusService
     public async Task<TripStatusOperationResult> StartAsync(int tripId)
     {
         EnsureDispatcherAccess();
+        ValidateIdentifier(tripId);
         await using var db = DbContextFactory.Create();
         await using var transaction = await db.Database.BeginTransactionAsync();
         try
@@ -55,8 +56,12 @@ public sealed class TripStatusService
             {
                 shipment.Status = (int)ShipmentStatus.InTransit;
             }
-            await db.SaveChangesAsync();
-            await transaction.CommitAsync();
+            await ServiceErrors.ExecuteDatabaseAsync(
+                () => db.SaveChangesAsync(),
+                "start the trip");
+            await ServiceErrors.ExecuteDatabaseAsync(
+                () => transaction.CommitAsync(),
+                "complete starting the trip");
             return new TripStatusOperationResult(true);
         }
         catch
@@ -69,9 +74,14 @@ public sealed class TripStatusService
     public async Task<TripStatusOperationResult> CompleteAsync(int tripId, decimal? distanceKm)
     {
         EnsureDispatcherAccess();
+        ValidateIdentifier(tripId);
         if (distanceKm.HasValue && distanceKm.Value <= 0)
         {
             return new TripStatusOperationResult(false, "Distance must be greater than 0 km when entered.");
+        }
+        if (distanceKm.HasValue && distanceKm.Value > 999999.99m)
+        {
+            return new TripStatusOperationResult(false, "Distance exceeds the maximum supported value.");
         }
 
         await using var db = DbContextFactory.Create();
@@ -102,8 +112,12 @@ public sealed class TripStatusService
             }
             trip.Vehicle.Status = (int)VehicleStatus.Available;
             trip.Driver.Status = (int)DriverStatus.Active;
-            await db.SaveChangesAsync();
-            await transaction.CommitAsync();
+            await ServiceErrors.ExecuteDatabaseAsync(
+                () => db.SaveChangesAsync(),
+                "complete the trip");
+            await ServiceErrors.ExecuteDatabaseAsync(
+                () => transaction.CommitAsync(),
+                "complete trip completion");
             return new TripStatusOperationResult(true);
         }
         catch
@@ -163,6 +177,12 @@ public sealed class TripStatusService
     {
         await transaction.RollbackAsync();
         return new TripStatusOperationResult(false, message);
+    }
+
+    private static void ValidateIdentifier(int identifier)
+    {
+        if (identifier <= 0)
+            throw new ArgumentException("A valid trip is required.");
     }
 
     private static void EnsureDispatcherAccess()

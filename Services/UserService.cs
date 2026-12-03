@@ -89,6 +89,7 @@ public sealed class UserService
         EnsureBranchScope(normalized.BranchId);
 
         await using var db = DbContextFactory.Create();
+        await EnsureBranchIsValidAsync(db, normalized.BranchId);
         if (await EmailExistsAsync(db, normalized.Email, null))
         {
             throw new InvalidOperationException("This email is already used by another account.");
@@ -105,17 +106,21 @@ public sealed class UserService
             CreatedAt = DateTime.Now
         };
         db.UserAccounts.Add(user);
-        await db.SaveChangesAsync();
+        await ServiceErrors.ExecuteDatabaseAsync(
+            () => db.SaveChangesAsync(),
+            "create the user account");
         return user.UserId;
     }
 
     public async Task UpdateAsync(int userId, UserRequest request)
     {
         EnsureAdministrator();
+        ValidateIdentifier(userId);
         var normalized = ValidateRequest(request, requirePassword: false);
         EnsureBranchScope(normalized.BranchId);
 
         await using var db = DbContextFactory.Create();
+        await EnsureBranchIsValidAsync(db, normalized.BranchId);
         var user = await GetScopedUserAsync(db, userId);
         if (user is null)
         {
@@ -134,12 +139,15 @@ public sealed class UserService
         user.FullName = normalized.FullName;
         user.Role = (int)normalized.Role;
         user.BranchId = normalized.BranchId;
-        await db.SaveChangesAsync();
+        await ServiceErrors.ExecuteDatabaseAsync(
+            () => db.SaveChangesAsync(),
+            "update the user account");
     }
 
     public async Task SetActiveAsync(int userId, bool isActive)
     {
         EnsureAdministrator();
+        ValidateIdentifier(userId);
         await using var db = DbContextFactory.Create();
         var user = await GetScopedUserAsync(db, userId);
         if (user is null)
@@ -156,12 +164,15 @@ public sealed class UserService
         }
 
         user.IsActive = isActive;
-        await db.SaveChangesAsync();
+        await ServiceErrors.ExecuteDatabaseAsync(
+            () => db.SaveChangesAsync(),
+            "change the user account status");
     }
 
     public async Task ResetPasswordAsync(int userId, string password, string confirmPassword)
     {
         EnsureAdministrator();
+        ValidateIdentifier(userId);
         ValidatePassword(password, confirmPassword);
         await using var db = DbContextFactory.Create();
         var user = await GetScopedUserAsync(db, userId);
@@ -171,7 +182,9 @@ public sealed class UserService
         }
 
         user.PasswordHash = PasswordHasher.Hash(password);
-        await db.SaveChangesAsync();
+        await ServiceErrors.ExecuteDatabaseAsync(
+            () => db.SaveChangesAsync(),
+            "reset the user password");
     }
 
     private async Task<UserAccount?> GetScopedUserAsync(FleetLinkDbContext db, int userId)
@@ -228,11 +241,16 @@ public sealed class UserService
 
     private static UserRequest ValidateRequest(UserRequest request, bool requirePassword)
     {
+        ArgumentNullException.ThrowIfNull(request);
         var email = NormalizeEmail(request.Email);
-        var fullName = request.FullName.Trim();
+        var fullName = (request.FullName ?? string.Empty).Trim();
         if (fullName.Length == 0)
         {
             throw new ArgumentException("Full name is required.");
+        }
+        if (fullName.Length > 100)
+        {
+            throw new ArgumentException("Full name must be at most 100 characters.");
         }
         if (!Enum.IsDefined(request.Role))
         {
@@ -252,7 +270,7 @@ public sealed class UserService
 
     private static string NormalizeEmail(string value)
     {
-        var email = value.Trim().ToLowerInvariant();
+        var email = (value ?? string.Empty).Trim().ToLowerInvariant();
         if (email.Length == 0 || email.Length > 100)
         {
             throw new ArgumentException("Email is required and must be at most 100 characters.");
@@ -275,6 +293,8 @@ public sealed class UserService
 
     private static void ValidatePassword(string password, string confirmPassword)
     {
+        password ??= string.Empty;
+        confirmPassword ??= string.Empty;
         if (password.Length < 8 || !PasswordPattern.IsMatch(password) || !PasswordNumberPattern.IsMatch(password))
         {
             throw new ArgumentException("Password must be at least 8 characters and contain at least one letter and one number.");
@@ -282,6 +302,34 @@ public sealed class UserService
         if (!string.Equals(password, confirmPassword, StringComparison.Ordinal))
         {
             throw new ArgumentException("Passwords do not match.");
+        }
+    }
+
+    private static void ValidateIdentifier(int identifier)
+    {
+        if (identifier <= 0)
+        {
+            throw new ArgumentException("A valid user is required.");
+        }
+    }
+
+    private static async Task EnsureBranchIsValidAsync(FleetLinkDbContext db, int? branchId)
+    {
+        if (!branchId.HasValue)
+        {
+            return;
+        }
+
+        var branch = await db.Branches
+            .AsNoTracking()
+            .SingleOrDefaultAsync(item => item.BranchId == branchId.Value);
+        if (branch is null)
+        {
+            throw new InvalidOperationException("The selected branch was not found.");
+        }
+        if (!branch.IsActive)
+        {
+            throw new InvalidOperationException("The selected branch is inactive.");
         }
     }
 

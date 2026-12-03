@@ -112,12 +112,14 @@ public sealed class FuelMonitorService
     public async Task<IReadOnlyList<FuelLogTripOption>> GetFuelLogTripOptionsAsync(int vehicleId)
     {
         EnsureClerkAccess();
+        ValidateIdentifier(vehicleId, "vehicle");
         return await QueryVehicleTripOptionsAsync(vehicleId);
     }
 
     public async Task<IReadOnlyList<FuelLogTripOption>> GetTripFilterOptionsAsync(int vehicleId)
     {
         EnsureAccess();
+        ValidateIdentifier(vehicleId, "vehicle");
         return await QueryVehicleTripOptionsAsync(vehicleId);
     }
 
@@ -138,6 +140,15 @@ public sealed class FuelMonitorService
     public async Task<FuelLogPreviousOption> GetPreviousFuelLogAsync(int vehicleId, DateTime fuelDate, int? excludeFuelLogId = null)
     {
         EnsureClerkAccess();
+        ValidateIdentifier(vehicleId, "vehicle");
+        if (fuelDate == default)
+        {
+            throw new ArgumentException("Fuel date is required.");
+        }
+        if (excludeFuelLogId.HasValue)
+        {
+            ValidateIdentifier(excludeFuelLogId.Value, "fuel log");
+        }
         await using var db = DbContextFactory.Create();
         var previous = await db.FuelLogs.AsNoTracking()
             .ForCurrentBranch()
@@ -154,6 +165,7 @@ public sealed class FuelMonitorService
     public async Task<FuelLogAddResult> AddAsync(FuelLogRequest request, bool confirmWarnings = false)
     {
         EnsureClerkAccess();
+        ArgumentNullException.ThrowIfNull(request);
         var now = DateTime.Now;
         var basicError = ValidateBasicRequest(request, now);
         if (basicError is not null) return Failure(basicError);
@@ -210,14 +222,19 @@ public sealed class FuelMonitorService
             next.KmPerLiter = FuelEfficiencyCalculator.ComputeKmPerLiter(request.Odometer, next.Odometer, next.Liters);
             next.IsAbnormal = FuelEfficiencyCalculator.IsAbnormal(next.KmPerLiter, vehicle.ExpectedKmPerLiter, FuelSettings.AbnormalTolerance);
         }
-        await db.SaveChangesAsync();
-        await transaction.CommitAsync();
+        await ServiceErrors.ExecuteDatabaseAsync(
+            () => db.SaveChangesAsync(),
+            "record the fuel log");
+        await ServiceErrors.ExecuteDatabaseAsync(
+            () => transaction.CommitAsync(),
+            "complete recording the fuel log");
         return new FuelLogAddResult(true, Warnings: warnings, KmPerLiter: kmPerLiter, IsAbnormal: abnormal, ExpectedKmPerLiter: vehicle.ExpectedKmPerLiter);
     }
 
     public async Task<FuelLogEditItem?> GetForEditAsync(int fuelLogId)
     {
         EnsureClerkAccess();
+        ValidateIdentifier(fuelLogId, "fuel log");
         await using var db = DbContextFactory.Create();
         return await db.FuelLogs.AsNoTracking().ForCurrentBranch()
             .Where(log => log.FuelLogId == fuelLogId)
@@ -228,6 +245,8 @@ public sealed class FuelMonitorService
     public async Task<FuelLogAddResult> UpdateAsync(int fuelLogId, FuelLogRequest request, bool confirmWarnings = false)
     {
         EnsureClerkAccess();
+        ValidateIdentifier(fuelLogId, "fuel log");
+        ArgumentNullException.ThrowIfNull(request);
         var now = DateTime.Now;
         var basicError = ValidateBasicRequest(request, now);
         if (basicError is not null) return Failure(basicError);
@@ -281,16 +300,24 @@ public sealed class FuelMonitorService
             next.IsAbnormal = FuelEfficiencyCalculator.IsAbnormal(next.KmPerLiter, item.Vehicle.ExpectedKmPerLiter, FuelSettings.AbnormalTolerance);
         }
 
-        await db.SaveChangesAsync();
-        await transaction.CommitAsync();
+        await ServiceErrors.ExecuteDatabaseAsync(
+            () => db.SaveChangesAsync(),
+            "update the fuel log");
+        await ServiceErrors.ExecuteDatabaseAsync(
+            () => transaction.CommitAsync(),
+            "complete updating the fuel log");
         return new FuelLogAddResult(true, Warnings: warnings, KmPerLiter: kmPerLiter, IsAbnormal: abnormal, ExpectedKmPerLiter: item.Vehicle.ExpectedKmPerLiter);
     }
 
     private static string? ValidateBasicRequest(FuelLogRequest request, DateTime now)
     {
+        if (request.VehicleId <= 0) return "A valid vehicle is required.";
+        if (request.TripId.HasValue && request.TripId.Value <= 0) return "A valid trip is required.";
+        if (request.FuelDate == default) return "Fuel date is required.";
         if (request.FuelDate > now.AddMinutes(5)) return "Fuel date cannot be more than 5 minutes in the future.";
         if (request.Liters <= 0) return "Liters must be greater than zero.";
-        if (request.TotalCost < 0 || decimal.Round(request.TotalCost, 2) != request.TotalCost)
+        if (request.Liters > 999999.99m) return "Liters exceeds the maximum supported value.";
+        if (request.TotalCost < 0 || request.TotalCost > 99999999.99m || decimal.Round(request.TotalCost, 2) != request.TotalCost)
         {
             return "Total cost must be zero or greater and have no more than two decimal places.";
         }
@@ -358,6 +385,7 @@ public sealed class FuelMonitorService
     public async Task<FuelHistoryResult?> GetVehicleHistoryAsync(int vehicleId)
     {
         EnsureAccess();
+        ValidateIdentifier(vehicleId, "vehicle");
         await using var db = DbContextFactory.Create();
         var vehicle = await db.Vehicles.AsNoTracking().ForCurrentBranch().SingleOrDefaultAsync(item => item.VehicleId == vehicleId);
         if (vehicle is null) return null;
@@ -395,10 +423,13 @@ public sealed class FuelMonitorService
     {
         EnsureAccess();
         ValidateBranch(branchId);
+        if (vehicleId.HasValue) ValidateIdentifier(vehicleId.Value, "vehicle");
+        if (tripId.HasValue) ValidateIdentifier(tripId.Value, "trip");
         if (startDate.HasValue && endDate.HasValue && startDate.Value.Date > endDate.Value.Date)
         {
             throw new ArgumentException("The start date cannot be after the end date.");
         }
+
         await using var db = DbContextFactory.Create();
         var query = db.FuelLogs.AsNoTracking().ForCurrentBranch();
         if (branchId.HasValue)
@@ -459,6 +490,12 @@ public sealed class FuelMonitorService
         {
             throw new UnauthorizedAccessException("The selected branch is outside your access scope.");
         }
+    }
+
+    private static void ValidateIdentifier(int identifier, string entityName)
+    {
+        if (identifier <= 0)
+            throw new ArgumentException($"A valid {entityName} is required.");
     }
 
     private static FuelLogAddResult Failure(string message) => new(false, message);

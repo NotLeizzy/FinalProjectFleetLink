@@ -137,6 +137,7 @@ public sealed class TripService
         EnsureDispatcherAccess();
         ValidateRequest(request);
         await using var db = DbContextFactory.Create();
+        await EnsureActiveBranchAsync(db, request.OriginBranchId);
         var validation = await ValidateResourcesAsync(db, request, null);
         if (!validation.Success)
         {
@@ -157,15 +158,19 @@ public sealed class TripService
             Status = (int)TripStatus.Scheduled,
             CreatedByUserId = Session.CurrentUser!.UserId
         });
-        await db.SaveChangesAsync();
+        await ServiceErrors.ExecuteDatabaseAsync(
+            () => db.SaveChangesAsync(),
+            "create the trip");
         return new TripActionResult(true, Warning: validation.Warning);
     }
 
     public async Task<TripActionResult> UpdateAsync(int tripId, TripRequest request)
     {
         EnsureDispatcherAccess();
+        ValidateIdentifier(tripId, "trip");
         ValidateRequest(request);
         await using var db = DbContextFactory.Create();
+        await EnsureActiveBranchAsync(db, request.OriginBranchId);
         var trip = await db.Trips
             .ForCurrentBranch()
             .SingleOrDefaultAsync(item => item.TripId == tripId);
@@ -192,13 +197,16 @@ public sealed class TripService
         trip.PlannedDeparture = request.PlannedDeparture;
         trip.PlannedArrival = request.PlannedArrival;
         trip.DistanceKm = request.DistanceKm;
-        await db.SaveChangesAsync();
+        await ServiceErrors.ExecuteDatabaseAsync(
+            () => db.SaveChangesAsync(),
+            "update the trip");
         return new TripActionResult(true, Warning: validation.Warning);
     }
 
     public async Task<TripActionResult> CancelAsync(int tripId)
     {
         EnsureDispatcherAccess();
+        ValidateIdentifier(tripId, "trip");
         await using var db = DbContextFactory.Create();
         var trip = await db.Trips
             .ForCurrentBranch()
@@ -228,8 +236,12 @@ public sealed class TripService
             trip.Vehicle.Status = (int)VehicleStatus.Available;
             trip.Driver.Status = (int)DriverStatus.Active;
         }
-        await db.SaveChangesAsync();
-        await transaction.CommitAsync();
+        await ServiceErrors.ExecuteDatabaseAsync(
+            () => db.SaveChangesAsync(),
+            "cancel the trip");
+        await ServiceErrors.ExecuteDatabaseAsync(
+            () => transaction.CommitAsync(),
+            "complete trip cancellation");
         return new TripActionResult(true);
     }
 
@@ -285,10 +297,19 @@ public sealed class TripService
 
     private static void ValidateRequest(TripRequest request)
     {
+        ArgumentNullException.ThrowIfNull(request);
         var now = DateTime.Now;
         if (request.PlannedArrival <= request.PlannedDeparture)
         {
             throw new ArgumentException("Planned Arrival must be after Planned Departure.");
+        }
+        if (request.VehicleId <= 0)
+        {
+            throw new ArgumentException("Vehicle is required.");
+        }
+        if (request.DriverId <= 0)
+        {
+            throw new ArgumentException("Driver is required.");
         }
         if (request.PlannedDeparture < now.AddMinutes(-5))
         {
@@ -310,6 +331,26 @@ public sealed class TripService
         {
             throw new ArgumentException("Distance cannot be negative.");
         }
+        if (request.DistanceKm.HasValue && request.DistanceKm.Value > 999999.99m)
+        {
+            throw new ArgumentException("Distance exceeds the maximum supported value.");
+        }
+    }
+
+    private static void ValidateIdentifier(int identifier, string entityName)
+    {
+        if (identifier <= 0)
+            throw new ArgumentException($"A valid {entityName} is required.");
+    }
+
+    private static async Task EnsureActiveBranchAsync(FleetLinkDbContext db, int branchId)
+    {
+        var branch = await db.Branches.AsNoTracking()
+            .SingleOrDefaultAsync(item => item.BranchId == branchId);
+        if (branch is null)
+            throw new InvalidOperationException("The selected branch was not found.");
+        if (!branch.IsActive)
+            throw new InvalidOperationException("The selected branch is inactive.");
     }
 
     private static void ValidateBranch(int? branchId)
