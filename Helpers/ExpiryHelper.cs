@@ -1,11 +1,6 @@
-namespace FinalProjectFleetLink.Helpers;
+using System.Drawing;
 
-public enum ExpiryState
-{
-    Expired,
-    Soon,
-    Ok
-}
+namespace FinalProjectFleetLink.Helpers;
 
 public static class ExpiryHelper
 {

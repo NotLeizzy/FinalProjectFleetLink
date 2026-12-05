@@ -93,13 +93,13 @@ public sealed class ReportsService
     private static async Task<ReportResult> GetOverdueUpcomingMaintenanceReportAsync(FleetLinkDbContext db, int? branchId)
     {
         var records = await db.Maintenances.AsNoTracking().ForCurrentBranch().Include(item => item.Vehicle).Include(item => item.Vehicle.Branch).Where(item => !branchId.HasValue || item.Vehicle.BranchId == branchId.Value).ToListAsync();
-        var rows = records.Where(item => MaintenanceDueHelper.GetDueState(item, item.Vehicle) is MaintenanceDueState.Overdue or MaintenanceDueState.DueSoon).Select(item => new
+        var rows = records.Where(item => MaintenanceDueRules.GetDueState(item, item.Vehicle) is MaintenanceDueState.Overdue or MaintenanceDueState.DueSoon).Select(item => new
         {
             Vehicle = item.Vehicle.PlateNo,
             Branch = item.Vehicle.Branch.BranchName,
             Type = GetMaintenanceTypeName(item.MaintenanceType),
             Status = GetMaintenanceStatusName(item.Status),
-            DueState = MaintenanceDueHelper.GetDueState(item, item.Vehicle).ToString(),
+            DueState = MaintenanceDueRules.GetDueState(item, item.Vehicle).ToString(),
             DueDate = item.ScheduledDate,
             item.DueOdometer,
             item.Vehicle.CurrentOdometer

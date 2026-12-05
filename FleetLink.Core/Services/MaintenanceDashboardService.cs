@@ -60,7 +60,7 @@ public sealed class MaintenanceDashboardService
         }
 
         var records = await maintenance.ToListAsync();
-        var overdue = records.Where(item => MaintenanceDueHelper.IsBlocking(item, item.Vehicle, now)).ToList();
+        var overdue = records.Where(item => MaintenanceDueRules.IsBlocking(item, item.Vehicle, now)).ToList();
         var active = records.Where(item => item.Status == (int)MaintenanceStatus.Scheduled || item.Status == (int)MaintenanceStatus.InProgress).ToList();
         var dueDate = today.AddDays(MaintenanceDueSettings.DueSoonDays);
         var dueOdometer = records.Where(item => item.DueOdometer.HasValue && item.DueOdometer.Value > item.Vehicle.CurrentOdometer && item.DueOdometer.Value <= item.Vehicle.CurrentOdometer + MaintenanceDueSettings.DueSoonOdometerKm).ToList();
@@ -105,7 +105,7 @@ public sealed class MaintenanceDashboardService
         var overdueKm = item.DueOdometer.HasValue && item.DueOdometer.Value < item.Vehicle.CurrentOdometer
             ? item.Vehicle.CurrentOdometer - item.DueOdometer.Value
             : 0;
-        return new MaintenanceUrgencyItem(item.MaintenanceId, item.Vehicle.PlateNo, (VehicleType)item.Vehicle.VehicleType, (MaintenanceType)item.MaintenanceType, item.ScheduledDate, item.DueOdometer, item.Vehicle.CurrentOdometer, MaintenanceDueHelper.GetDueState(item, item.Vehicle), overdueDate, overdueKm, item.Vehicle.Branch.BranchName);
+        return new MaintenanceUrgencyItem(item.MaintenanceId, item.Vehicle.PlateNo, (VehicleType)item.Vehicle.VehicleType, (MaintenanceType)item.MaintenanceType, item.ScheduledDate, item.DueOdometer, item.Vehicle.CurrentOdometer, MaintenanceDueRules.GetDueState(item, item.Vehicle), overdueDate, overdueKm, item.Vehicle.Branch.BranchName);
     }
 
     private static void ValidateBranch(int? branchId)

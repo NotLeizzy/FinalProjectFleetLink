@@ -1,0 +1,15 @@
+{
+  "scenarioId": "sdk-style-conversion",
+  "operationId": "2f4b1038-0339-4f12-83ce-87aebc490b69",
+  "description": "Converts legacy .NET projects to SDK-style project format. Use when user wants to convert to SDK-style, modernize project files, or migrate from legacy csproj format. Does not change target frameworks.\n",
+  "startTime": "2026-12-05T08:57:40.7536938Z",
+  "lastUpdateTime": "2026-12-05T09:33:52.7293745Z",
+  "properties": {
+    "taskStates": {
+      "01-core-project": "Completed",
+      "04-wpf-project-and-themes": "Completed",
+      "05-wpf-login-window": "InProgress"
+    }
+  },
+  "folderPath": ""
+}

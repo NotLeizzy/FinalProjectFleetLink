@@ -184,7 +184,7 @@ public sealed class DispatchService
             .Where(item => item.VehicleId == trip.VehicleId)
             .ToListAsync();
         var hasBlocking = maintenance.Any(item =>
-            MaintenanceDueHelper.IsBlocking(item, trip.Vehicle, trip.PlannedDeparture));
+            MaintenanceDueRules.IsBlocking(item, trip.Vehicle, trip.PlannedDeparture));
         return new CheckResult("C7", "Maintenance", !hasBlocking,
             hasBlocking ? "The vehicle has scheduled or in-progress maintenance due before departure or by odometer." : "No blocking maintenance is due.");
     }

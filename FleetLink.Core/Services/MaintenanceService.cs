@@ -471,7 +471,7 @@ public sealed class MaintenanceService
         item.DueOdometer,
         item.Vehicle.CurrentOdometer,
         (MaintenanceStatus)item.Status,
-        MaintenanceDueHelper.GetDueState(item, item.Vehicle),
+        MaintenanceDueRules.GetDueState(item, item.Vehicle),
         item.CompletedDate,
         item.Cost,
         item.Vehicle.Branch.BranchName,

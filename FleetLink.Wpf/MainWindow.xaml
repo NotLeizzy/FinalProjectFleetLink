@@ -1,0 +1,17 @@
+<Window x:Class="FleetLink.Wpf.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="FleetLink"
+        Width="1100"
+        Height="700"
+        WindowStartupLocation="CenterScreen"
+        Background="{StaticResource PageBackgroundBrush}">
+    <Grid>
+        <TextBlock HorizontalAlignment="Center"
+                   VerticalAlignment="Center"
+                   Text="FleetLink workspace"
+                   Foreground="{StaticResource NavyBrush}"
+                   FontSize="28"
+                   FontWeight="Bold" />
+    </Grid>
+</Window>

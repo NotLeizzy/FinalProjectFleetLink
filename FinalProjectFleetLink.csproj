@@ -10,6 +10,12 @@
 
   <ItemGroup>
     <None Include=".github\copilot-instructions.md" />
+    <None Include=".github\upgrades\scenarios\sdk-style-conversion\assessment.md" />
+    <None Include=".github\upgrades\scenarios\sdk-style-conversion\plan.md" />
+    <None Include=".github\upgrades\scenarios\sdk-style-conversion\scenario-instructions.md" />
+    <None Include=".github\upgrades\scenarios\sdk-style-conversion\tasks.md" />
+    <None Include=".github\upgrades\scenarios\sdk-style-conversion\tasks\01-core-project\progress-details.md" />
+    <None Include=".github\upgrades\scenarios\sdk-style-conversion\tasks\04-wpf-project-and-themes\progress-details.md" />
     <None Include="FuelEfficiencyTests\FuelEfficiencyTests.csproj" />
     <EmbeddedResource Include="Design\logo.png">
       <LogicalName>FleetLink.Logo.png</LogicalName>
@@ -22,6 +28,9 @@
   <ItemGroup>
     <Compile Remove="FuelEfficiencyTests/**/*.cs" />
     <Compile Remove="FleetLink.Tests/**/*.cs" />
+    <Compile Remove="FleetLink.Core/**/*.cs" />
+    <Compile Remove="FleetLink.Wpf/**/*.cs" />
+    <ProjectReference Include="FleetLink.Core\FleetLink.Core.csproj" />
     <PackageReference Include="BCrypt.Net-Next" Version="4.0.3" />
     <PackageReference Include="Microsoft.EntityFrameworkCore" Version="10.0.0" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.0">
