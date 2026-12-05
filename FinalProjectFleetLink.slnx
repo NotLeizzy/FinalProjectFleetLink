@@ -1,7 +1,9 @@
 <Solution>
-  <Project Path="FinalProjectFleetLink.csproj" />
+  <Project Path="FleetLink.Wpf/FleetLink.Wpf.csproj" />
   <Project Path="FleetLink.Core/FleetLink.Core.csproj" />
   <Project Path="FleetLink.Tests/FleetLink.Tests.csproj" />
-  <Project Path="FleetLink.Wpf/FleetLink.Wpf.csproj" />
   <Project Path="FuelEfficiencyTests/FuelEfficiencyTests.csproj" />
+  <Folder Name="/Legacy/">
+    <Project Path="FinalProjectFleetLink.csproj" />
+  </Folder>
 </Solution>

@@ -1,0 +1,58 @@
+<UserControl x:Class="FleetLink.Wpf.Pages.DriversPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:FleetLink.Wpf.Controls"
+             xmlns:models="clr-namespace:FinalProjectFleetLink.Models;assembly=FleetLink.Core">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <controls:PageHeader x:Name="Header" />
+
+        <DockPanel Grid.Row="1" Margin="0,0,0,16">
+            <StackPanel Orientation="Horizontal" DockPanel.Dock="Left">
+                <controls:SearchBox x:Name="Search" Width="220" Margin="0,0,10,0" />
+                <ComboBox x:Name="StatusFilter" Width="145" Margin="0,0,10,0" SelectionChanged="FilterChanged" />
+                <ComboBox x:Name="BranchFilter" Width="185" Margin="0,0,10,0" SelectionChanged="FilterChanged" />
+                <CheckBox x:Name="IncludeInactive" Content="Include inactive" VerticalAlignment="Center" Checked="FilterChanged" Unchecked="FilterChanged" />
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                <Button x:Name="EditButton" Content="Edit" Style="{StaticResource SecondaryButtonStyle}" Click="EditButton_Click" />
+                <Button x:Name="StateButton" Content="Deactivate" Style="{StaticResource SecondaryButtonStyle}" Click="StateButton_Click" />
+                <Button x:Name="DeleteButton" Content="Delete" Style="{StaticResource DangerButtonStyle}" Click="DeleteButton_Click" />
+                <Button x:Name="PrimaryButton" Content="Add driver" Style="{StaticResource PrimaryButtonStyle}" MinWidth="110" Margin="0" Click="PrimaryButton_Click" />
+            </StackPanel>
+        </DockPanel>
+
+        <Border Grid.Row="2" Style="{StaticResource CardStyle}" Padding="8">
+            <DataGrid x:Name="Grid"
+                      IsReadOnly="True"
+                      SelectionMode="Single"
+                      SelectionChanged="Grid_SelectionChanged"
+                      MouseDoubleClick="Grid_MouseDoubleClick">
+                <DataGrid.Columns>
+                    <DataGridTextColumn Header="Full Name" Binding="{Binding FullName}" Width="*" />
+                    <DataGridTextColumn Header="License No." Binding="{Binding LicenseNo}" Width="140" />
+                    <DataGridTextColumn Header="License Expiry" Binding="{Binding LicenseExpiry, StringFormat=yyyy-MM-dd}" Width="120" />
+                    <DataGridTextColumn Header="Contact" Binding="{Binding ContactNo}" Width="130" />
+                    <DataGridTemplateColumn Header="Status" Width="135">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <controls:StatusChip StatusCode="{Binding StatusCode}"
+                                                     StatusType="{x:Type models:DriverStatus}"
+                                                     HorizontalAlignment="Left"
+                                                     VerticalAlignment="Center" />
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                    <DataGridTextColumn Header="Branch" Binding="{Binding BranchName}" Width="140" />
+                </DataGrid.Columns>
+            </DataGrid>
+        </Border>
+
+        <controls:BusyOverlay x:Name="Busy" Grid.RowSpan="3" />
+    </Grid>
+</UserControl>

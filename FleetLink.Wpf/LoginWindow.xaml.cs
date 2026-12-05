@@ -1,6 +1,7 @@
 using System.IO;
 using System.Text.Json;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Threading;
 using FinalProjectFleetLink.Services;
@@ -57,7 +58,7 @@ public partial class LoginWindow : Window
 
     private async void Window_KeyDown(object sender, KeyEventArgs e)
     {
-        if (e.Key == Key.Enter && e.OriginalSource is not TextBox and not PasswordBox)
+        if (e.Key == Key.Enter && e.OriginalSource is not TextBox && e.OriginalSource is not System.Windows.Controls.PasswordBox)
         {
             e.Handled = true;
             await SignInAsync();

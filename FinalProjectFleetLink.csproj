@@ -16,6 +16,11 @@
     <None Include=".github\upgrades\scenarios\sdk-style-conversion\tasks.md" />
     <None Include=".github\upgrades\scenarios\sdk-style-conversion\tasks\01-core-project\progress-details.md" />
     <None Include=".github\upgrades\scenarios\sdk-style-conversion\tasks\04-wpf-project-and-themes\progress-details.md" />
+    <None Include=".github\upgrades\scenarios\sdk-style-conversion\tasks\05-wpf-login-window\progress-details.md" />
+    <None Include=".github\upgrades\scenarios\sdk-style-conversion\tasks\06-wpf-main-window-shell\progress-details.md" />
+    <None Include=".github\upgrades\scenarios\sdk-style-conversion\tasks\07-wpf-reusable-controls\progress-details.md" />
+    <None Include=".github\upgrades\scenarios\sdk-style-conversion\tasks\08-wpf-role-dashboards\progress-details.md" />
+    <None Include=".github\upgrades\scenarios\sdk-style-conversion\tasks\09-wpf-administrator-users-branches\progress-details.md" />
     <None Include="FuelEfficiencyTests\FuelEfficiencyTests.csproj" />
     <EmbeddedResource Include="Design\logo.png">
       <LogicalName>FleetLink.Logo.png</LogicalName>

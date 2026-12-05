@@ -1,0 +1,229 @@
+using System.Collections.ObjectModel;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Shapes;
+using FinalProjectFleetLink.Helpers;
+using FinalProjectFleetLink.Models;
+using FinalProjectFleetLink.Services;
+using FleetLink.Wpf.Controls;
+
+namespace FleetLink.Wpf.Pages;
+
+public partial class DashboardPage : UserControl
+{
+    private readonly DashboardService _service = new();
+    private IReadOnlyList<VehicleStatusCount> _lastStatuses = [];
+    private bool _loading;
+
+    private sealed record KpiDisplay(string Label, string Value, string Icon, Module TargetModule, object? Filter = null);
+
+    public event Action<Module, object?>? NavigateRequested;
+
+    public DashboardPage()
+    {
+        InitializeComponent();
+        ConfigureTable();
+        ConfigureQuickActions();
+        Loaded += async (_, _) => await LoadAsync();
+    }
+
+    private void ConfigureTable()
+    {
+        ExpiringGrid.AutoGenerateColumns = false;
+        ExpiringGrid.Columns.Add(new DataGridTextColumn { Header = "Type", Binding = new System.Windows.Data.Binding(nameof(ExpiringItem.RecordType)), Width = 105 });
+        ExpiringGrid.Columns.Add(new DataGridTextColumn { Header = "Name", Binding = new System.Windows.Data.Binding(nameof(ExpiringItem.Name)), Width = new DataGridLength(1, DataGridLengthUnitType.Star) });
+        ExpiringGrid.Columns.Add(new DataGridTextColumn { Header = "Branch", Binding = new System.Windows.Data.Binding(nameof(ExpiringItem.Branch)), Width = 115 });
+        ExpiringGrid.Columns.Add(new DataGridTextColumn { Header = "Expiry", Binding = new System.Windows.Data.Binding(nameof(ExpiringItem.ExpiryDate)) { StringFormat = "yyyy-MM-dd" }, Width = 100 });
+    }
+
+    private void ConfigureQuickActions()
+    {
+        QuickActionsPanel.Children.Clear();
+        var isAdmin = Session.CurrentUser?.Role == Role.Administrator;
+        if (isAdmin)
+        {
+            Header.Subtitle = "Calm system-wide overview across branches";
+            AddQuickAction("Users", Module.Users);
+            AddQuickAction("Branches", Module.Branches);
+            AddQuickAction("Reports", Module.Reports);
+        }
+        else
+        {
+            Header.Subtitle = $"Branch operations overview | {(Session.IsHeadOffice ? "All branches" : Session.CurrentUser?.FullName)}";
+            AddQuickAction("Vehicles", Module.Vehicles);
+            AddQuickAction("Assignments", Module.Assignments);
+            AddQuickAction("Reports", Module.Reports);
+        }
+    }
+
+    private void AddQuickAction(string label, Module targetModule)
+    {
+        var button = new Button
+        {
+            Content = label,
+            Style = (Style)FindResource("SecondaryButtonStyle"),
+            MinWidth = 110,
+            Height = 36
+        };
+        button.Click += (_, _) => NavigateRequested?.Invoke(targetModule, null);
+        QuickActionsPanel.Children.Add(button);
+    }
+
+    private async Task LoadAsync()
+    {
+        try
+        {
+            _loading = true;
+            BranchComboBox.ItemsSource = await BranchFilterService.GetOptionsAsync(Module.Dashboard);
+            BranchComboBox.DisplayMemberPath = nameof(BranchFilterOption.DisplayName);
+            BranchComboBox.SelectedValuePath = nameof(BranchFilterOption.BranchId);
+            if (BranchComboBox.Items.Count > 0)
+            {
+                BranchComboBox.SelectedIndex = 0;
+            }
+            if (Session.CurrentUser?.Role == Role.FleetManager && !Session.IsHeadOffice)
+            {
+                BranchComboBox.IsEnabled = false;
+            }
+        }
+        catch (Exception ex)
+        {
+            ExceptionHelper.Log(ex, "Dashboard Load");
+            ToastService.Error("Dashboard filters could not be loaded: " + ExceptionHelper.ToFriendlyMessage(ex));
+        }
+        finally
+        {
+            _loading = false;
+        }
+        await RefreshAsync();
+    }
+
+    public async Task RefreshAsync()
+    {
+        if (BranchComboBox.SelectedItem is not BranchFilterOption option) return;
+        await ServiceCallHelper.RunAsync(Window.GetWindow(this)!, async () =>
+        {
+            var snapshot = await _service.GetSnapshotAsync(option.BranchId);
+            var isAdmin = Session.CurrentUser?.Role == Role.Administrator;
+
+            KpiItems.ItemsSource = isAdmin
+                ? new ObservableCollection<KpiDisplay>(
+                [
+                    new("Total Vehicles", snapshot.Kpis.TotalVehicles.ToString(), "\uE804", Module.Vehicles),
+                    new("Active Drivers", snapshot.Kpis.ActiveDrivers.ToString(), "\uE716", Module.Drivers, DriverStatus.Active),
+                    new("Trips Today", snapshot.Kpis.TripsToday.ToString(), "\uE707", Module.Reports, ReportType.TripsSummary),
+                    new("Maintenance Due", snapshot.Kpis.MaintenanceDue.ToString(), "\uE90F", Module.Reports, ReportType.OverdueUpcomingMaintenance)
+                ])
+                : new ObservableCollection<KpiDisplay>(
+                [
+                    new("Available", snapshot.Kpis.AvailableVehicles.ToString(), "\uE73E", Module.Vehicles, VehicleStatus.Available),
+                    new("On Trip", snapshot.Kpis.VehiclesOnTrip.ToString(), "\uE707", Module.Vehicles, VehicleStatus.OnTrip),
+                    new("In Maintenance", snapshot.Kpis.VehiclesInMaintenance.ToString(), "\uE90F", Module.Vehicles, VehicleStatus.InMaintenance),
+                    new("Vehicles Without Driver", snapshot.Kpis.VehiclesWithoutCurrentDriver.ToString(), "\uE8AB", Module.Assignments),
+                    new("Abnormal Fuel Flags", snapshot.Kpis.AbnormalFuelFlags.ToString(), "\uE83A", Module.FuelMonitor, true)
+                ]);
+
+            ExpiringGrid.ItemsSource = snapshot.ExpiringItems;
+            var hasExpiring = snapshot.ExpiringItems.Count > 0;
+            ExpiringGrid.Visibility = hasExpiring ? Visibility.Visible : Visibility.Collapsed;
+            ExpiringEmpty.Visibility = hasExpiring ? Visibility.Collapsed : Visibility.Visible;
+
+            _lastStatuses = snapshot.VehicleStatuses;
+            DrawChart(_lastStatuses);
+        }, Busy, "Dashboard Error");
+    }
+
+    private void DrawChart(IReadOnlyList<VehicleStatusCount> statuses)
+    {
+        StatusChart.Children.Clear();
+        var max = statuses.Count == 0 ? 0 : statuses.Max(x => x.Count);
+        NoDataText.Visibility = max <= 0 ? Visibility.Visible : Visibility.Collapsed;
+        if (max <= 0) return;
+
+        var width = Math.Max(220, StatusChart.ActualWidth);
+        var height = Math.Max(140, StatusChart.ActualHeight);
+        var slot = width / statuses.Count;
+        var colors = new[] { "#2E9D68", "#D98B0B", "#2F80B7", "#D64545" };
+
+        for (var i = 0; i < statuses.Count; i++)
+        {
+            var count = Math.Max(0, statuses[i].Count);
+            var barHeight = (height - 42) * count / (double)max;
+            var barWidth = Math.Max(24, Math.Min(56, slot * 0.5));
+            var left = i * slot + (slot - barWidth) / 2;
+
+            var valueLabel = new TextBlock
+            {
+                Text = count.ToString(),
+                Width = slot,
+                TextAlignment = TextAlignment.Center,
+                FontWeight = FontWeights.SemiBold,
+                Foreground = (SolidColorBrush)FindResource("NavyBrush")
+            };
+            Canvas.SetLeft(valueLabel, i * slot);
+            Canvas.SetTop(valueLabel, Math.Max(0, height - barHeight - 40));
+            StatusChart.Children.Add(valueLabel);
+
+            var bar = new Rectangle
+            {
+                Width = barWidth,
+                Height = barHeight,
+                RadiusX = 6,
+                RadiusY = 6,
+                Fill = (SolidColorBrush)new BrushConverter().ConvertFromString(colors[i % colors.Length])!
+            };
+            Canvas.SetLeft(bar, left);
+            Canvas.SetTop(bar, height - barHeight - 22);
+            StatusChart.Children.Add(bar);
+
+            var label = new TextBlock
+            {
+                Text = statuses[i].Status,
+                Width = slot,
+                TextAlignment = TextAlignment.Center,
+                TextWrapping = TextWrapping.Wrap,
+                FontSize = 12,
+                Foreground = (SolidColorBrush)FindResource("MutedBrush")
+            };
+            Canvas.SetLeft(label, i * slot);
+            Canvas.SetTop(label, height - 18);
+            StatusChart.Children.Add(label);
+        }
+
+        var axis = new Line
+        {
+            X1 = 0,
+            Y1 = height - 22,
+            X2 = width,
+            Y2 = height - 22,
+            Stroke = (SolidColorBrush)FindResource("BorderBrush"),
+            StrokeThickness = 1
+        };
+        StatusChart.Children.Add(axis);
+    }
+
+    private void KpiCard_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+    {
+        if (sender is FrameworkElement { DataContext: KpiDisplay kpi })
+        {
+            NavigateRequested?.Invoke(kpi.TargetModule, kpi.Filter);
+        }
+    }
+
+    private void StatusChart_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        if (_lastStatuses.Count > 0)
+        {
+            DrawChart(_lastStatuses);
+        }
+    }
+
+    private async void BranchComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (!_loading) await RefreshAsync();
+    }
+
+    private async void RefreshButton_Click(object sender, RoutedEventArgs e) => await RefreshAsync();
+}

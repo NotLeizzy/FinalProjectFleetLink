@@ -2,10 +2,8 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Sign in to FleetLink"
-        Width="1120"
-        Height="700"
-        MinWidth="900"
-        MinHeight="600"
+        Icon="/FleetLink;component/Assets/logo.png"
+        Width="1120" Height="700" MinWidth="900" MinHeight="600"
         WindowStartupLocation="CenterScreen"
         Background="{StaticResource PageBackgroundBrush}"
         FontFamily="{StaticResource AppFont}"
@@ -15,7 +13,6 @@
             <ColumnDefinition Width="47*" />
             <ColumnDefinition Width="53*" />
         </Grid.ColumnDefinitions>
-
         <Border Grid.Column="0" Background="{StaticResource SidebarBrush}">
             <Grid Margin="64,58,56,48">
                 <Grid.RowDefinitions>
@@ -23,14 +20,12 @@
                     <RowDefinition Height="*" />
                     <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
-
                 <StackPanel Orientation="Horizontal">
-                    <Image Width="42" Height="42" Source="/FleetLink.Wpf;component/Assets/logo.png" Stretch="Uniform" />
+                    <Image Width="42" Height="42" Source="/FleetLink;component/Assets/logo.png" Stretch="Uniform" />
                     <TextBlock Margin="14,8,0,0" Text="FLEETLINK" Foreground="White" FontSize="22" FontWeight="Bold" />
                 </StackPanel>
-
                 <StackPanel Grid.Row="1" VerticalAlignment="Center" MaxWidth="410">
-                    <TextBlock Text="Move smarter.&#10;Deliver further." Foreground="White" FontSize="40" FontWeight="Bold" LineHeight="48" />
+                    <TextBlock Text="Move smarter.&#10;Deliver further." Foreground="White" FontSize="40" FontWeight="Bold" />
                     <TextBlock Margin="0,24,0,0" Text="The connected workspace for modern fleet operations." Foreground="#D5E4F0" FontSize="17" TextWrapping="Wrap" />
                     <StackPanel Margin="0,34,0,0">
                         <TextBlock Margin="0,0,0,16" Text="✓  Real-time visibility across your fleet" Foreground="White" FontSize="15" />
@@ -38,34 +33,28 @@
                         <TextBlock Text="✓  One secure workspace for every team" Foreground="White" FontSize="15" />
                     </StackPanel>
                 </StackPanel>
-
                 <StackPanel Grid.Row="2" Orientation="Horizontal">
                     <TextBlock Text="&#xE72E;" FontFamily="{StaticResource FluentIconsFont}" Foreground="#A9C3D7" FontSize="16" />
                     <TextBlock Margin="10,1,0,0" Text="Role-based access protected" Foreground="#A9C3D7" FontSize="13" />
                 </StackPanel>
             </Grid>
         </Border>
-
-        <Grid Grid.Column="1" Background="{StaticResource CardBrush}
-" Margin="0">
+        <Grid Grid.Column="1" Background="{StaticResource CardBrush}" Margin="0">
             <Border Width="420" VerticalAlignment="Center" HorizontalAlignment="Center">
                 <StackPanel>
                     <TextBlock Text="WELCOME BACK" Foreground="{StaticResource AccentOrangeBrush}" FontSize="12" FontWeight="Bold" />
                     <TextBlock Margin="0,10,0,0" Text="Sign in to FleetLink" Foreground="{StaticResource NavyBrush}" FontSize="31" FontWeight="Bold" />
                     <TextBlock Margin="0,10,0,34" Text="Enter your credentials to access your workspace." Foreground="{StaticResource MutedBrush}" FontSize="14" />
-
                     <TextBlock Text="Email" Foreground="{StaticResource NavyBrush}" FontWeight="SemiBold" />
                     <TextBox x:Name="EmailBox" Margin="0,8,0,20" TabIndex="0" AutomationProperties.Name="Email" ToolTip="Email" KeyDown="EmailBox_KeyDown" />
-
                     <TextBlock Text="Password" Foreground="{StaticResource NavyBrush}" FontWeight="SemiBold" />
                     <Grid Margin="0,8,0,0">
                         <PasswordBox x:Name="PasswordBox" TabIndex="1" AutomationProperties.Name="Password" KeyDown="PasswordBox_KeyDown" Padding="10,0,42,0" />
                         <TextBox x:Name="VisiblePasswordBox" Visibility="Collapsed" TabIndex="1" AutomationProperties.Name="Password" KeyDown="VisiblePasswordBox_KeyDown" Padding="10,0,42,0" />
-                        <Button x:Name="ShowPasswordButton" Grid.Column="1" Width="38" Height="38" HorizontalAlignment="Right" Margin="0,1,1,1" Style="{StaticResource IconButtonStyle}" ToolTip="Show password" AutomationProperties.Name="Show or hide password" Click="ShowPasswordButton_Click">
+                        <Button x:Name="ShowPasswordButton" Width="38" Height="38" HorizontalAlignment="Right" Margin="0,1,1,1" Style="{StaticResource IconButtonStyle}" ToolTip="Show password" AutomationProperties.Name="Show or hide password" Click="ShowPasswordButton_Click">
                             <TextBlock Text="&#xE7B3;" FontFamily="{StaticResource FluentIconsFont}" FontSize="16" />
                         </Button>
                     </Grid>
-
                     <TextBlock x:Name="ErrorText" Margin="0,10,0,0" Foreground="{StaticResource ErrorBrush}" FontSize="13" TextWrapping="Wrap" Visibility="Collapsed" AutomationProperties.LiveSetting="Assertive" />
                     <Grid Margin="0,18,0,0">
                         <CheckBox x:Name="RememberEmailCheckBox" Content="Remember my email" TabIndex="2" AutomationProperties.Name="Remember my email" VerticalAlignment="Center" />
