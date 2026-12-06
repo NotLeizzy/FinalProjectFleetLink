@@ -18,6 +18,7 @@ public partial class MainWindow : Window
     private readonly DispatcherTimer _toastTimer;
     private Button? _selectedMenuButton;
     private Module? _currentModule;
+    private Action? _toastAction;
 
     public MainWindow()
     {
@@ -104,11 +105,11 @@ public partial class MainWindow : Window
 
         if (_selectedMenuButton is not null)
         {
-            _selectedMenuButton.ClearValue(FrameworkElement.DataContextProperty);
+            SidebarItem.SetIsSelected(_selectedMenuButton, false);
         }
 
         _selectedMenuButton = button;
-        button.DataContext = new { IsSelected = true };
+        SidebarItem.SetIsSelected(button, true);
         _currentModule = module;
         var moduleName = GetModuleName(module);
 
@@ -230,10 +231,22 @@ public partial class MainWindow : Window
         }
     }
 
-    private void ShowToast(string message, ToastKind kind)
+    private void ShowToast(string message, ToastKind kind, string? actionLabel, Action? onAction)
     {
         _toastTimer.Stop();
         ToastText.Text = message;
+        if (!string.IsNullOrWhiteSpace(actionLabel) && onAction is not null)
+        {
+            _toastAction = onAction;
+            ToastActionButton.Content = actionLabel;
+            ToastActionButton.Visibility = Visibility.Visible;
+        }
+        else
+        {
+            _toastAction = null;
+            ToastActionButton.Visibility = Visibility.Collapsed;
+        }
+
         ToastBanner.Background = new SolidColorBrush(kind switch
         {
             ToastKind.Success => Color.FromRgb(220, 252, 231),
@@ -255,13 +268,23 @@ public partial class MainWindow : Window
             _ => "\uEA39"
         };
         ToastBanner.Visibility = Visibility.Visible;
+        _toastTimer.Interval = _toastAction is not null ? TimeSpan.FromSeconds(6) : TimeSpan.FromSeconds(3.5);
         _toastTimer.Start();
     }
 
     private void HideToast()
     {
         _toastTimer.Stop();
+        _toastAction = null;
+        ToastActionButton.Visibility = Visibility.Collapsed;
         ToastBanner.Visibility = Visibility.Collapsed;
+    }
+
+    private void ToastActionButton_Click(object sender, RoutedEventArgs e)
+    {
+        var action = _toastAction;
+        HideToast();
+        action?.Invoke();
     }
 
     private void DismissToast_Click(object sender, RoutedEventArgs e) => HideToast();
@@ -365,4 +388,16 @@ public partial class MainWindow : Window
         var parts = fullName.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries);
         return parts.Length >= 2 ? $"{parts[0][0]}{parts[^1][0]}".ToUpperInvariant() : fullName[..Math.Min(2, fullName.Length)].ToUpperInvariant();
     }
+}
+
+public static class SidebarItem
+{
+    public static readonly DependencyProperty IsSelectedProperty = DependencyProperty.RegisterAttached(
+        "IsSelected",
+        typeof(bool),
+        typeof(SidebarItem),
+        new PropertyMetadata(false));
+
+    public static bool GetIsSelected(DependencyObject obj) => (bool)obj.GetValue(IsSelectedProperty);
+    public static void SetIsSelected(DependencyObject obj, bool value) => obj.SetValue(IsSelectedProperty, value);
 }

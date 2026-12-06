@@ -15,6 +15,7 @@ public partial class DashboardPage : UserControl
 {
     private readonly DashboardService _service = new();
     private IReadOnlyList<VehicleStatusCount> _lastStatuses = [];
+    private CancellationTokenSource? _loadCts;
     private bool _loading;
 
     private sealed record KpiDisplay(string Label, string Value, string Icon, Module TargetModule, object? Filter = null);
@@ -73,6 +74,7 @@ public partial class DashboardPage : UserControl
 
     private async Task LoadAsync()
     {
+        Busy.BeginBusy();
         try
         {
             _loading = true;
@@ -87,15 +89,17 @@ public partial class DashboardPage : UserControl
             {
                 BranchComboBox.IsEnabled = false;
             }
+            HideInlineError();
         }
         catch (Exception ex)
         {
             ExceptionHelper.Log(ex, "Dashboard Load");
-            ToastService.Error("Dashboard filters could not be loaded: " + ExceptionHelper.ToFriendlyMessage(ex));
+            ShowInlineError("Dashboard filters could not be loaded: " + ExceptionHelper.ToFriendlyMessage(ex));
         }
         finally
         {
             _loading = false;
+            Busy.EndBusy();
         }
         await RefreshAsync();
     }
@@ -103,9 +107,20 @@ public partial class DashboardPage : UserControl
     public async Task RefreshAsync()
     {
         if (BranchComboBox.SelectedItem is not BranchFilterOption option) return;
-        await ServiceCallHelper.RunAsync(Window.GetWindow(this)!, async () =>
+
+        _loadCts?.Cancel();
+        _loadCts?.Dispose();
+        var cts = new CancellationTokenSource();
+        _loadCts = cts;
+        var ct = cts.Token;
+
+        Busy.BeginBusy();
+        try
         {
             var snapshot = await _service.GetSnapshotAsync(option.BranchId);
+            ct.ThrowIfCancellationRequested();
+
+            HideInlineError();
             var isAdmin = Session.CurrentUser?.Role == Role.Administrator;
 
             KpiItems.ItemsSource = isAdmin
@@ -132,7 +147,31 @@ public partial class DashboardPage : UserControl
 
             _lastStatuses = snapshot.VehicleStatuses;
             DrawChart(_lastStatuses);
-        }, Busy, "Dashboard Error");
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (Exception ex)
+        {
+            ExceptionHelper.Log(ex, "Dashboard Error");
+            ShowInlineError("Dashboard could not be loaded: " + ExceptionHelper.ToFriendlyMessage(ex));
+        }
+        finally
+        {
+            Busy.EndBusy();
+        }
+    }
+
+    private void ShowInlineError(string message)
+    {
+        InlineErrorText.Text = message;
+        InlineErrorBanner.Visibility = Visibility.Visible;
+    }
+
+    private void HideInlineError()
+    {
+        InlineErrorText.Text = string.Empty;
+        InlineErrorBanner.Visibility = Visibility.Collapsed;
     }
 
     private void DrawChart(IReadOnlyList<VehicleStatusCount> statuses)

@@ -15,6 +15,7 @@ public partial class RoleDashboardPage : UserControl
     private readonly DispatcherDashboardService _dispatcher = new();
     private readonly MaintenanceDashboardService _maintenance = new();
     private readonly FuelDashboardService _fuel = new();
+    private CancellationTokenSource? _loadCts;
     private bool _loading;
 
     private sealed record KpiDisplay(string Label, string Value, string Icon, Module TargetModule, object? Filter = null);
@@ -101,6 +102,7 @@ public partial class RoleDashboardPage : UserControl
 
     private async Task LoadAsync()
     {
+        Busy.BeginBusy();
         try
         {
             _loading = true;
@@ -109,15 +111,17 @@ public partial class RoleDashboardPage : UserControl
             BranchComboBox.SelectedValuePath = nameof(BranchFilterOption.BranchId);
             if (BranchComboBox.Items.Count > 0) BranchComboBox.SelectedIndex = 0;
             if (!Session.IsHeadOffice) BranchComboBox.IsEnabled = false;
+            HideInlineError();
         }
         catch (Exception ex)
         {
             ExceptionHelper.Log(ex, "Dashboard Load");
-            ToastService.Error("Dashboard filters could not be loaded: " + ExceptionHelper.ToFriendlyMessage(ex));
+            ShowInlineError("Dashboard filters could not be loaded: " + ExceptionHelper.ToFriendlyMessage(ex));
         }
         finally
         {
             _loading = false;
+            Busy.EndBusy();
         }
         await RefreshAsync();
     }
@@ -125,11 +129,20 @@ public partial class RoleDashboardPage : UserControl
     public async Task RefreshAsync()
     {
         if (BranchComboBox.SelectedItem is not BranchFilterOption option) return;
-        await ServiceCallHelper.RunAsync(Window.GetWindow(this)!, async () =>
+
+        _loadCts?.Cancel();
+        _loadCts?.Dispose();
+        var cts = new CancellationTokenSource();
+        _loadCts = cts;
+        var ct = cts.Token;
+
+        Busy.BeginBusy();
+        try
         {
             if (_role == Role.Dispatcher)
             {
                 var s = await _dispatcher.GetSnapshotAsync(option.BranchId);
+                ct.ThrowIfCancellationRequested();
                 KpiItems.ItemsSource = new ObservableCollection<KpiDisplay>(
                 [
                     new("Trips Today", s.Kpis.TripsScheduledToday.ToString(), "\uE787", Module.Trips),
@@ -141,6 +154,7 @@ public partial class RoleDashboardPage : UserControl
             else if (_role == Role.MaintenanceOfficer)
             {
                 var s = await _maintenance.GetSnapshotAsync(option.BranchId);
+                ct.ThrowIfCancellationRequested();
                 KpiItems.ItemsSource = new ObservableCollection<KpiDisplay>(
                 [
                     new("In Maintenance", s.Kpis.InProgress.ToString(), "\uE90F", Module.Maintenance, MaintenanceStatus.InProgress),
@@ -151,6 +165,7 @@ public partial class RoleDashboardPage : UserControl
             else
             {
                 var s = await _fuel.GetSnapshotAsync(option.BranchId);
+                ct.ThrowIfCancellationRequested();
                 KpiItems.ItemsSource = new ObservableCollection<KpiDisplay>(
                 [
                     new("Abnormal Fuel Flags", s.Kpis.AbnormalLogsLast30Days.ToString("N0"), "\uE7BA", Module.FuelMonitor, true),
@@ -159,7 +174,32 @@ public partial class RoleDashboardPage : UserControl
                 ]);
                 BindList(s.AbnormalEntries);
             }
-        }, Busy, "Dashboard Error");
+            HideInlineError();
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (Exception ex)
+        {
+            ExceptionHelper.Log(ex, "Dashboard Error");
+            ShowInlineError("Dashboard could not be loaded: " + ExceptionHelper.ToFriendlyMessage(ex));
+        }
+        finally
+        {
+            Busy.EndBusy();
+        }
+    }
+
+    private void ShowInlineError(string message)
+    {
+        InlineErrorText.Text = message;
+        InlineErrorBanner.Visibility = Visibility.Visible;
+    }
+
+    private void HideInlineError()
+    {
+        InlineErrorText.Text = string.Empty;
+        InlineErrorBanner.Visibility = Visibility.Collapsed;
     }
 
     private void BindList<T>(IReadOnlyList<T> items)

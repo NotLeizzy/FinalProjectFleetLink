@@ -1,5 +1,5 @@
+using System.Diagnostics;
 using System.IO;
-using System.Text;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
@@ -7,6 +7,7 @@ using FinalProjectFleetLink.Helpers;
 using FinalProjectFleetLink.Models;
 using FinalProjectFleetLink.Services;
 using FleetLink.Wpf.Controls;
+using FleetLink.Wpf.Helpers;
 using Microsoft.Win32;
 
 namespace FleetLink.Wpf.Pages;
@@ -20,6 +21,8 @@ public partial class ReportsPage : UserControl
     private readonly ReportsService _reportsService = new();
     private readonly ReportType? _initialReport;
     private ReportResult? _currentReport;
+    private string _currentBranchLabel = "All branches";
+    private string _currentDateRangeLabel = "All dates";
     private bool _loading;
 
     public event Action<string>? ActionChanged;
@@ -217,7 +220,7 @@ public partial class ReportsPage : UserControl
             or ReportType.FuelCostPerTrip;
 
         var owner = Window.GetWindow(this)!;
-        Busy.IsBusy = true;
+        Busy.BeginBusy();
         try
         {
             _currentReport = await _reportsService.GetReportAsync(
@@ -230,6 +233,9 @@ public partial class ReportsPage : UserControl
                 usesVehicle && VehicleComboBox.SelectedItem is VehicleOptionFilter vehicle ? vehicle.VehicleId : null,
                 report.Type == ReportType.MaintenanceHistory && MaintenanceTypeComboBox.SelectedItem is EnumFilterOption<MaintenanceType> type ? type.Value : null,
                 report.Type == ReportType.MaintenanceHistory && MaintenanceStatusComboBox.SelectedItem is EnumFilterOption<MaintenanceStatus> status ? status.Value : null);
+
+            _currentBranchLabel = branch.BranchId is null ? "All branches" : branch.DisplayName;
+            _currentDateRangeLabel = FormatDateRangeLabel(usesDateRange, usesExpiryWindow);
 
             BindReport(_currentReport);
             ExportButton.IsEnabled = true;
@@ -248,7 +254,7 @@ public partial class ReportsPage : UserControl
         }
         finally
         {
-            Busy.IsBusy = false;
+            Busy.EndBusy();
         }
     }
 
@@ -273,41 +279,93 @@ public partial class ReportsPage : UserControl
     {
         if (_currentReport is null) return;
         var owner = Window.GetWindow(this)!;
+        var now = DateTime.Now;
 
         var dialog = new SaveFileDialog
         {
-            Filter = "CSV files (*.csv)|*.csv|All files (*.*)|*.*",
-            DefaultExt = "csv",
+            Filter = "PDF files (*.pdf)|*.pdf|All files (*.*)|*.*",
+            DefaultExt = "pdf",
             AddExtension = true,
-            FileName = _currentReport.Title.Replace(' ', '_') + ".csv"
+            FileName = ReportPdfExporter.BuildDefaultFileName(_currentReport.Title, now)
         };
         if (dialog.ShowDialog(owner) != true) return;
 
         try
         {
-            var utf8WithBom = new UTF8Encoding(encoderShouldEmitUTF8Identifier: true);
-            using var writer = new StreamWriter(dialog.FileName, false, utf8WithBom);
-            writer.WriteLine(string.Join(",", _currentReport.Columns.Select(EscapeCsvValue)));
-            foreach (var row in _currentReport.Rows)
-            {
-                writer.WriteLine(string.Join(",", row.Select(EscapeCsvValue)));
-            }
+            var user = Session.CurrentUser;
+            var metadata = new ReportPdfMetadata(
+                _currentBranchLabel,
+                _currentDateRangeLabel,
+                user?.FullName ?? "Unknown User",
+                user is not null ? GetRoleDisplayName(user.Role) : "User",
+                now);
 
-            ToastService.Success("Report exported.");
+            ReportPdfExporter.Export(_currentReport, metadata, dialog.FileName);
+
+            var savedPath = dialog.FileName;
+            ToastService.Success("Report saved", "Open", () => OpenSavedPdf(savedPath));
+        }
+        catch (IOException ex)
+        {
+            ExceptionHelper.Log(ex, "Report PDF Export");
+            ToastService.Error("Could not save the PDF. If the file is open in another program, close it and try again.");
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            ExceptionHelper.Log(ex, "Report PDF Export");
+            ToastService.Error("Could not save the PDF because the selected folder cannot be written to.");
         }
         catch (Exception ex)
         {
-            ExceptionHelper.Log(ex, "Report Export");
-            ToastService.Error("The report could not be exported: " + ExceptionHelper.ToFriendlyMessage(ex));
+            ExceptionHelper.Log(ex, "Report PDF Export");
+            ToastService.Error("The PDF report could not be saved: " + ExceptionHelper.ToFriendlyMessage(ex));
         }
     }
 
-    private static string EscapeCsvValue(string value)
+    private string FormatDateRangeLabel(bool usesDateRange, bool usesExpiryWindow)
     {
-        if (value.Contains('"') || value.Contains(',') || value.Contains('\r') || value.Contains('\n'))
+        if (usesExpiryWindow)
         {
-            return '"' + value.Replace("\"", "\"\"") + '"';
+            var days = (int)(ExpiryWindowComboBox.SelectedItem ?? 30);
+            return $"Next {days} days (until {DateTime.Today.AddDays(days):yyyy-MM-dd})";
         }
-        return value;
+
+        if (!usesDateRange)
+        {
+            return "All dates";
+        }
+
+        var start = StartDatePicker.SelectedDate?.Date;
+        var end = EndDatePicker.SelectedDate?.Date;
+        return (start, end) switch
+        {
+            (not null, not null) => $"{start.Value:yyyy-MM-dd} to {end.Value:yyyy-MM-dd}",
+            (not null, null) => $"From {start.Value:yyyy-MM-dd}",
+            (null, not null) => $"Up to {end.Value:yyyy-MM-dd}",
+            _ => "All dates"
+        };
     }
+
+    private static void OpenSavedPdf(string filePath)
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo(filePath) { UseShellExecute = true });
+        }
+        catch (Exception ex)
+        {
+            ExceptionHelper.Log(ex, "Open Report PDF");
+            ToastService.Error("The PDF was saved, but could not be opened automatically.");
+        }
+    }
+
+    private static string GetRoleDisplayName(Role role) => role switch
+    {
+        Role.Administrator => "Administrator",
+        Role.FleetManager => "Fleet Manager",
+        Role.Dispatcher => "Dispatcher",
+        Role.MaintenanceOfficer => "Maintenance Officer",
+        Role.FuelFinanceClerk => "Fuel/Finance Clerk",
+        _ => role.ToString()
+    };
 }

@@ -7,6 +7,17 @@
             <StackPanel>
                 <controls:PageHeader x:Name="Header" Title="Dashboard" Subtitle="Operational overview and current activity" />
 
+                <Border x:Name="InlineErrorBanner"
+                        Background="#FEE2E2"
+                        BorderBrush="#FCA5A5"
+                        BorderThickness="1"
+                        CornerRadius="12"
+                        Padding="12,8"
+                        Margin="0,0,0,14"
+                        Visibility="Collapsed">
+                    <TextBlock x:Name="InlineErrorText" Foreground="#B91C1C" TextWrapping="Wrap" />
+                </Border>
+
                 <DockPanel Margin="0,0,0,16">
                     <StackPanel x:Name="BranchPanel" Orientation="Horizontal" DockPanel.Dock="Left">
                         <TextBlock Text="Branch:" VerticalAlignment="Center" Foreground="{StaticResource MutedBrush}" Margin="0,0,8,0" />

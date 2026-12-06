@@ -33,3 +33,11 @@ D1 done: Refined FleetLink.Wpf UI/UX with Segoe Fluent Icons, Page > Action brea
 D2a done: Rebuilt DashboardPage for Administrator (4 KPIs, Quick actions: Users/Branches/Reports) and Fleet Manager (5 KPIs, Quick actions: Vehicles/Assignments/Reports) with Vehicles by status chart, Expiring soon list + EmptyState, clickable KPI card navigation with pre-applied filters, wrapping StatCard labels, and BusyOverlay; Release solution build passed (0 errors) and ScopeTests (8/8) passed.
 
 D2b done: Rebuilt RoleDashboardPage for Dispatcher (4 KPIs, Quick actions: Shipments/Trips/Dispatch), Maintenance Officer (In Maintenance + Maintenance Due KPIs, Vehicles with maintenance due list + EmptyState, Quick action: Maintenance; Registrations Expiring omitted as MaintenanceDashboardService does not return it), and Fuel/Finance Clerk (Abnormal Fuel Flags, Liters This Month, Fuel Cost This Month KPIs, Recent abnormal fuel logs list + EmptyState, Quick actions: Fuel Logs/Reports) with clickable KPI filter navigation; Release solution build passed (0 errors) and SmokeTests + PermissionTests (119/119) passed.
+
+D3 done: Verified D1-D2b across all 5 roles, added ScrollViewer around sidebar MenuPanel and MinHeight=104 on StatCard for 100%/125%/150% DPI safety from 1100x700 to full screen; Release solution build passed (0 errors) and SmokeTests + PermissionTests + ScopeTests (127/127) passed.
+
+
+overlay fix done
+
+
+PDF1 done: Replaced CSV export with PDF export in ReportsPage using MIT-licensed PDFsharp 6.1.1, added ReportPdfExporter (logo, header metadata, right-aligned numbers/currency, totals row, repeated headers, A4 portrait/landscape, Page X of Y footer, empty state) and ToastService Open action; Release solution build passed (0 errors) and PDF export verified across Administrator, FleetManager, MaintenanceOfficer, and FuelFinanceClerk plus empty, multi-page, and locked-file cases.

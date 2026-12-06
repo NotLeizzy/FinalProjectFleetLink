@@ -114,7 +114,7 @@ public partial class MaintenancePage : UserControl
         DateOnly? from = FromDate.SelectedDate.HasValue ? DateOnly.FromDateTime(FromDate.SelectedDate.Value) : null;
         DateOnly? to = ToDate.SelectedDate.HasValue ? DateOnly.FromDateTime(ToDate.SelectedDate.Value) : null;
 
-        Busy.IsBusy = true;
+        Busy.BeginBusy();
         try
         {
             var rows = await _service.GetMaintenanceAsync(
@@ -148,7 +148,7 @@ public partial class MaintenancePage : UserControl
         }
         finally
         {
-            Busy.IsBusy = false;
+            Busy.EndBusy();
         }
     }
 
