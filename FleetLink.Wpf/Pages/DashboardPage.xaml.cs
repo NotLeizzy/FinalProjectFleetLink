@@ -33,10 +33,34 @@ public partial class DashboardPage : UserControl
     private void ConfigureTable()
     {
         ExpiringGrid.AutoGenerateColumns = false;
-        ExpiringGrid.Columns.Add(new DataGridTextColumn { Header = "Type", Binding = new System.Windows.Data.Binding(nameof(ExpiringItem.RecordType)), Width = 105 });
-        ExpiringGrid.Columns.Add(new DataGridTextColumn { Header = "Name", Binding = new System.Windows.Data.Binding(nameof(ExpiringItem.Name)), Width = new DataGridLength(1, DataGridLengthUnitType.Star) });
-        ExpiringGrid.Columns.Add(new DataGridTextColumn { Header = "Branch", Binding = new System.Windows.Data.Binding(nameof(ExpiringItem.Branch)), Width = 115 });
-        ExpiringGrid.Columns.Add(new DataGridTextColumn { Header = "Expiry", Binding = new System.Windows.Data.Binding(nameof(ExpiringItem.ExpiryDate)) { StringFormat = "yyyy-MM-dd" }, Width = 100 });
+        ExpiringGrid.Columns.Add(new DataGridTextColumn
+        {
+            Header = "Type",
+            Binding = new System.Windows.Data.Binding(nameof(ExpiringItem.RecordType)),
+            Width = new DataGridLength(0.9, DataGridLengthUnitType.Star),
+            MinWidth = 95
+        });
+        ExpiringGrid.Columns.Add(new DataGridTextColumn
+        {
+            Header = "Name",
+            Binding = new System.Windows.Data.Binding(nameof(ExpiringItem.Name)) { Converter = new EmptyTextConverter() },
+            Width = new DataGridLength(1.4, DataGridLengthUnitType.Star),
+            MinWidth = 130
+        });
+        ExpiringGrid.Columns.Add(new DataGridTextColumn
+        {
+            Header = "Branch",
+            Binding = new System.Windows.Data.Binding(nameof(ExpiringItem.Branch)) { Converter = new EmptyTextConverter() },
+            Width = new DataGridLength(1.0, DataGridLengthUnitType.Star),
+            MinWidth = 110
+        });
+        ExpiringGrid.Columns.Add(new DataGridTextColumn
+        {
+            Header = "Expiry",
+            Binding = new System.Windows.Data.Binding(nameof(ExpiringItem.ExpiryDate)) { Converter = new FriendlyDateTimeConverter() },
+            Width = new DataGridLength(0.9, DataGridLengthUnitType.Star),
+            MinWidth = 115
+        });
     }
 
     private void ConfigureQuickActions()
@@ -65,8 +89,7 @@ public partial class DashboardPage : UserControl
         {
             Content = label,
             Style = (Style)FindResource("SecondaryButtonStyle"),
-            MinWidth = 110,
-            Height = 36
+            MinWidth = 110
         };
         button.Click += (_, _) => NavigateRequested?.Invoke(targetModule, null);
         QuickActionsPanel.Children.Add(button);

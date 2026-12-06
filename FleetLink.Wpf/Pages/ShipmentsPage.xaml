@@ -33,12 +33,12 @@
                       SelectionChanged="Grid_SelectionChanged"
                       MouseDoubleClick="Grid_MouseDoubleClick">
                 <DataGrid.Columns>
-                    <DataGridTextColumn Header="Reference No." Binding="{Binding Item.ReferenceNo}" Width="130" />
-                    <DataGridTextColumn Header="Origin" Binding="{Binding Item.Origin}" Width="*" />
-                    <DataGridTextColumn Header="Destination" Binding="{Binding Item.Destination}" Width="*" />
-                    <DataGridTextColumn Header="Cargo Type" Binding="{Binding Item.CargoType}" Width="110" />
-                    <DataGridTextColumn Header="Weight (kg)" Binding="{Binding Item.WeightKg, StringFormat=0.##}" Width="105" />
-                    <DataGridTemplateColumn Header="Status" Width="130">
+                    <DataGridTextColumn Header="Reference No." Binding="{Binding Item.ReferenceNo}" Width="1.1*" MinWidth="130" />
+                    <DataGridTextColumn Header="Origin" Binding="{Binding Item.Origin}" Width="1.3*" MinWidth="130" />
+                    <DataGridTextColumn Header="Destination" Binding="{Binding Item.Destination}" Width="1.3*" MinWidth="130" />
+                    <DataGridTextColumn Header="Cargo Type" Binding="{Binding Item.CargoType}" Width="1.0*" MinWidth="110" />
+                    <DataGridTextColumn Header="Weight (kg)" HeaderStyle="{StaticResource RightAlignedHeaderStyle}" ElementStyle="{StaticResource RightAlignedCellStyle}" Binding="{Binding Item.WeightKg, Converter={StaticResource FriendlyNumberConverter}}" Width="0.9*" MinWidth="105" />
+                    <DataGridTemplateColumn Header="Status" SortMemberPath="StatusCode" Width="135" MinWidth="120">
                         <DataGridTemplateColumn.CellTemplate>
                             <DataTemplate>
                                 <controls:StatusChip StatusCode="{Binding StatusCode}"
@@ -48,7 +48,7 @@
                             </DataTemplate>
                         </DataGridTemplateColumn.CellTemplate>
                     </DataGridTemplateColumn>
-                    <DataGridTextColumn Header="Branch" Binding="{Binding Item.BranchName}" Width="130" />
+                    <DataGridTextColumn Header="Branch" Binding="{Binding Item.BranchName, Converter={StaticResource EmptyTextConverter}}" Width="1.1*" MinWidth="125" />
                 </DataGrid.Columns>
             </DataGrid>
         </Border>

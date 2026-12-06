@@ -261,14 +261,35 @@ public partial class ReportsPage : UserControl
     private void BindReport(ReportResult report)
     {
         ReportGrid.Columns.Clear();
+        var emptyConverter = new EmptyTextConverter();
         for (var i = 0; i < report.Columns.Count; i++)
         {
-            ReportGrid.Columns.Add(new DataGridTextColumn
+            var header = report.Columns[i];
+            var isNumeric = header.Equals("Trip ID", StringComparison.OrdinalIgnoreCase)
+                || header.Contains("Cost", StringComparison.OrdinalIgnoreCase)
+                || header.Contains("Odometer", StringComparison.OrdinalIgnoreCase)
+                || header.Contains("Liters", StringComparison.OrdinalIgnoreCase)
+                || header.Contains("Km/L", StringComparison.OrdinalIgnoreCase)
+                || header.Contains("Distance", StringComparison.OrdinalIgnoreCase)
+                || header.Contains("Capacity", StringComparison.OrdinalIgnoreCase)
+                || header.Contains("Difference", StringComparison.OrdinalIgnoreCase)
+                || header.Equals("Services", StringComparison.OrdinalIgnoreCase)
+                || header.Equals("Entries", StringComparison.OrdinalIgnoreCase)
+                || header.Equals("Fuel Logs", StringComparison.OrdinalIgnoreCase);
+
+            var column = new DataGridTextColumn
             {
-                Header = report.Columns[i],
-                Binding = new Binding($"[{i}]"),
-                Width = new DataGridLength(1, DataGridLengthUnitType.Star)
-            });
+                Header = header,
+                Binding = new Binding($"[{i}]") { Converter = emptyConverter },
+                Width = new DataGridLength(1, DataGridLengthUnitType.Star),
+                MinWidth = 95
+            };
+            if (isNumeric)
+            {
+                column.HeaderStyle = (Style)FindResource("RightAlignedHeaderStyle");
+                column.ElementStyle = (Style)FindResource("RightAlignedCellStyle");
+            }
+            ReportGrid.Columns.Add(column);
         }
         ReportGrid.ItemsSource = report.Rows;
         ReportTitleSummary.Text = report.Title;

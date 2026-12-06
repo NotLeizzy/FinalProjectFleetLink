@@ -19,7 +19,7 @@ public sealed class AdminEditorDialog : DialogWindow
     private readonly TextBox _code = Field(10);
     private readonly TextBox _name = Field(100);
     private readonly TextBox _address = Field(200);
-    private readonly ComboBox _role = new() { ItemsSource = Enum.GetValues<Role>() };
+    private readonly ComboBox _role = CreateRoleComboBox();
     private readonly ComboBox _branch = new();
     private readonly PasswordBox _password = new();
     private readonly PasswordBox _confirm = new();
@@ -78,6 +78,17 @@ public sealed class AdminEditorDialog : DialogWindow
         catch (ArgumentException ex) { MessageDialog.Warning(this, ExceptionHelper.ToFriendlyMessage(ex), "Validation Error"); return false; }
         catch (UnauthorizedAccessException ex) { MessageDialog.Warning(this, ExceptionHelper.ToFriendlyMessage(ex), "Access Denied"); return false; }
         catch (Exception ex) { ExceptionHelper.Log(ex, "Branch Save"); MessageDialog.Error(this, "The branch could not be saved.\n" + ExceptionHelper.ToFriendlyMessage(ex), "Save Error"); return false; }
+    }
+
+    private static ComboBox CreateRoleComboBox()
+    {
+        var textFactory = new FrameworkElementFactory(typeof(TextBlock));
+        textFactory.SetBinding(TextBlock.TextProperty, new Binding { Converter = new FriendlyRoleConverter() });
+        return new ComboBox
+        {
+            ItemsSource = Enum.GetValues<Role>(),
+            ItemTemplate = new DataTemplate { VisualTree = textFactory }
+        };
     }
 
     private static TextBox Field(int maxLength) => new() { MaxLength = maxLength };

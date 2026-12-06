@@ -41,3 +41,17 @@ overlay fix done
 
 
 PDF1 done: Replaced CSV export with PDF export in ReportsPage using MIT-licensed PDFsharp 6.1.1, added ReportPdfExporter (logo, header metadata, right-aligned numbers/currency, totals row, repeated headers, A4 portrait/landscape, Page X of Y footer, empty state) and ToastService Open action; Release solution build passed (0 errors) and PDF export verified across Administrator, FleetManager, MaintenanceOfficer, and FuelFinanceClerk plus empty, multi-page, and locked-file cases.
+
+
+UX1 done: Upgraded shared Themes/Styles.xaml with 120-140ms hover/pressed/focus/disabled animations and Hand cursor across buttons, sidebar items, StatCard, inputs, ComboBox, DatePicker, and CheckBox; standardized DataGrid styling (font 14/13, RowHeight 48, 12x8 padding, star-sized columns, sort arrows, orange-tinted selection, no dotted focus rect); added StatusChip IsActive support ("Active"/"Inactive") and DisplayConverters (friendly roles, dd MMM yyyy, h:mm tt dates, "—" empty text, formatted numbers/currency) applied to Users, Branches, and Reports; Release solution build passed (0 errors) and UX1 STA verification passed.
+
+
+UX2 done: Applied UX1 shared styles, star-sized DataGrid columns with MinWidth, right-aligned numeric columns with thousand separators, StatusChip IsActive/Status columns, FriendlyRoleConverter, FriendlyDateTimeConverter, and EmptyTextConverter across all Administrator pages (Dashboard, Users and Roles, Branches, Vehicles, Drivers, Reports) and dialogs; Release solution build passed (0 errors) and Administrator STA layout + DataBinding trace passed with 0 binding errors across all 6 pages.
+
+
+UX3 progress: AssignmentsPage, MaintenancePage, FuelMonitorPage, ShipmentsPage, TripsPage, DispatchPage
+
+
+UX3 done: Completed RoleDashboardPage (Maintenance Officer and Fuel/Finance Clerk DataGrids with star sizing, MinWidth, FriendlyDateTimeConverter, EmptyTextConverter, right-aligned numeric/currency columns, and full SecondaryButtonStyle quick actions) alongside VehiclesPage, DriversPage, ReportsPage, DashboardPage, AssignmentsPage, MaintenancePage, FuelMonitorPage, ShipmentsPage, TripsPage, and DispatchPage.
+
+UX4 done: Audited UX1-UX3 across all roles and pages in FleetLink.Wpf (shared hover/press/focus/disabled states, no True/False or "Active" status headers, no raw Role enum names, DataGrid font >= 13, star-sized columns with MinWidth for 1100x700 to 1920x1080 at 100%-150% DPI, StatusChip active/inactive and enum/abnormal chips); Release solution build passed with 0 errors.

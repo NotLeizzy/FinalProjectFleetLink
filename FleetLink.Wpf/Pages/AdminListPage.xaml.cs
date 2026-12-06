@@ -52,15 +52,62 @@ public partial class AdminListPage : UserControl
         Grid.AutoGenerateColumns = false;
         if (_users)
         {
-            AddColumn("Email", nameof(UserListItem.Email)); AddColumn("Full name", nameof(UserListItem.FullName)); AddColumn("Role", nameof(UserListItem.Role)); AddColumn("Branch", nameof(UserListItem.BranchName)); AddColumn("Active", nameof(UserListItem.IsActive)); AddColumn("Created", nameof(UserListItem.CreatedAt));
+            AddColumn("Email", nameof(UserListItem.Email), 1.3, 170);
+            AddColumn("Full name", nameof(UserListItem.FullName), 1.1, 130);
+            AddColumn("Role", nameof(UserListItem.Role), 1.0, 135, new FriendlyRoleConverter());
+            AddColumn("Branch", nameof(UserListItem.BranchName), 1.0, 115, new EmptyTextConverter());
+            AddStatusColumn("Status", nameof(UserListItem.IsActive));
+            AddColumn("Created", nameof(UserListItem.CreatedAt), 1.1, 165, new FriendlyDateTimeConverter());
         }
         else
         {
-            AddColumn("Code", nameof(BranchListItem.BranchCode)); AddColumn("Branch name", nameof(BranchListItem.BranchName)); AddColumn("Address", nameof(BranchListItem.Address)); AddColumn("Active", nameof(BranchListItem.IsActive)); AddColumn("Active vehicles", nameof(BranchListItem.ActiveVehicles)); AddColumn("Active drivers", nameof(BranchListItem.ActiveDrivers)); AddColumn("Users", nameof(BranchListItem.Users));
+            AddColumn("Code", nameof(BranchListItem.BranchCode), 0.7, 85);
+            AddColumn("Branch name", nameof(BranchListItem.BranchName), 1.2, 140);
+            AddColumn("Address", nameof(BranchListItem.Address), 1.5, 150, new EmptyTextConverter());
+            AddStatusColumn("Status", nameof(BranchListItem.IsActive));
+            AddNumericColumn("Active vehicles", nameof(BranchListItem.ActiveVehicles), 0.8, 115);
+            AddNumericColumn("Active drivers", nameof(BranchListItem.ActiveDrivers), 0.8, 110);
+            AddNumericColumn("Users", nameof(BranchListItem.Users), 0.7, 80);
         }
     }
 
-    private void AddColumn(string header, string path) => Grid.Columns.Add(new DataGridTextColumn { Header = header, Binding = new Binding(path) });
+    private void AddColumn(string header, string path, double starWeight, double minWidth, IValueConverter? converter = null)
+    {
+        Grid.Columns.Add(new DataGridTextColumn
+        {
+            Header = header,
+            Binding = new Binding(path) { Converter = converter },
+            Width = new DataGridLength(starWeight, DataGridLengthUnitType.Star),
+            MinWidth = minWidth
+        });
+    }
+
+    private void AddNumericColumn(string header, string path, double starWeight, double minWidth)
+    {
+        Grid.Columns.Add(new DataGridTextColumn
+        {
+            Header = header,
+            HeaderStyle = (Style)FindResource("RightAlignedHeaderStyle"),
+            ElementStyle = (Style)FindResource("RightAlignedCellStyle"),
+            Binding = new Binding(path) { Converter = new FriendlyNumberConverter() },
+            Width = new DataGridLength(starWeight, DataGridLengthUnitType.Star),
+            MinWidth = minWidth
+        });
+    }
+
+    private void AddStatusColumn(string header, string path)
+    {
+        var factory = new FrameworkElementFactory(typeof(StatusChip));
+        factory.SetBinding(StatusChip.IsActiveProperty, new Binding(path));
+        Grid.Columns.Add(new DataGridTemplateColumn
+        {
+            Header = header,
+            SortMemberPath = path,
+            Width = new DataGridLength(115),
+            MinWidth = 105,
+            CellTemplate = new DataTemplate { VisualTree = factory }
+        });
+    }
 
     private async Task LoadAsync()
     {

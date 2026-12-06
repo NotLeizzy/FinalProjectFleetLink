@@ -12,11 +12,17 @@ public partial class StatusChip : UserControl
 {
     public static readonly DependencyProperty StatusCodeProperty = DependencyProperty.Register(nameof(StatusCode), typeof(int), typeof(StatusChip), new PropertyMetadata(0, OnStatusChanged));
     public static readonly DependencyProperty StatusTypeProperty = DependencyProperty.Register(nameof(StatusType), typeof(Type), typeof(StatusChip), new PropertyMetadata(null, OnStatusChanged));
+    public static readonly DependencyProperty IsActiveProperty = DependencyProperty.Register(nameof(IsActive), typeof(bool?), typeof(StatusChip), new PropertyMetadata(null, OnStatusChanged));
+    public static readonly DependencyProperty ActiveTextProperty = DependencyProperty.Register(nameof(ActiveText), typeof(string), typeof(StatusChip), new PropertyMetadata("Active", OnStatusChanged));
+    public static readonly DependencyProperty InactiveTextProperty = DependencyProperty.Register(nameof(InactiveText), typeof(string), typeof(StatusChip), new PropertyMetadata("Inactive", OnStatusChanged));
     public static readonly DependencyProperty ChipBackgroundProperty = DependencyProperty.Register(nameof(ChipBackground), typeof(Brush), typeof(StatusChip), new PropertyMetadata(Brushes.LightGray));
     public static readonly DependencyProperty ChipForegroundProperty = DependencyProperty.Register(nameof(ChipForeground), typeof(Brush), typeof(StatusChip), new PropertyMetadata(Brushes.DimGray));
 
     public int StatusCode { get => (int)GetValue(StatusCodeProperty); set => SetValue(StatusCodeProperty, value); }
     public Type? StatusType { get => (Type?)GetValue(StatusTypeProperty); set => SetValue(StatusTypeProperty, value); }
+    public bool? IsActive { get => (bool?)GetValue(IsActiveProperty); set => SetValue(IsActiveProperty, value); }
+    public string ActiveText { get => (string)GetValue(ActiveTextProperty); set => SetValue(ActiveTextProperty, value); }
+    public string InactiveText { get => (string)GetValue(InactiveTextProperty); set => SetValue(InactiveTextProperty, value); }
     public string StatusName { get => (string)GetValue(StatusNameProperty); private set => SetValue(StatusNamePropertyKey, value); }
     public Brush ChipBackground { get => (Brush)GetValue(ChipBackgroundProperty); private set => SetValue(ChipBackgroundProperty, value); }
     public Brush ChipForeground { get => (Brush)GetValue(ChipForegroundProperty); private set => SetValue(ChipForegroundProperty, value); }
@@ -32,7 +38,21 @@ public partial class StatusChip : UserControl
 
     private static void OnStatusChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
     {
-        if (d is StatusChip chip && chip.StatusType is not null)
+        if (d is not StatusChip chip)
+        {
+            return;
+        }
+
+        if (chip.IsActive.HasValue)
+        {
+            var active = chip.IsActive.Value;
+            chip.StatusName = active ? chip.ActiveText : chip.InactiveText;
+            chip.ChipBackground = new SolidColorBrush(active ? Color.FromRgb(220, 252, 231) : Color.FromRgb(241, 245, 249));
+            chip.ChipForeground = new SolidColorBrush(active ? Color.FromRgb(22, 101, 52) : Color.FromRgb(71, 85, 105));
+            return;
+        }
+
+        if (chip.StatusType is not null)
         {
             var enumValue = Enum.ToObject(chip.StatusType, chip.StatusCode);
             var name = Enum.IsDefined(chip.StatusType, enumValue) ? enumValue.ToString() : "Unknown";

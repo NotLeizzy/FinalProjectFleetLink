@@ -41,15 +41,15 @@
                       SelectionChanged="Grid_SelectionChanged"
                       MouseDoubleClick="Grid_MouseDoubleClick">
                 <DataGrid.Columns>
-                    <DataGridTextColumn Header="Date" Binding="{Binding Row.FuelDate, StringFormat=yyyy-MM-dd HH:mm}" Width="140" />
-                    <DataGridTextColumn Header="Plate No." Binding="{Binding Row.PlateNo}" Width="105" />
-                    <DataGridTextColumn Header="Branch" Binding="{Binding Row.BranchName}" Width="130" />
-                    <DataGridTextColumn Header="Liters" Binding="{Binding Row.Liters, StringFormat=0.##}" Width="85" />
-                    <DataGridTextColumn Header="Total Cost" Binding="{Binding CostDisplay}" Width="110" />
-                    <DataGridTextColumn Header="Odometer" Binding="{Binding Row.Odometer, StringFormat=N0}" Width="95" />
-                    <DataGridTextColumn Header="Km/L" Binding="{Binding KmPerLiterDisplay}" Width="80" />
-                    <DataGridTextColumn Header="Expected Km/L" Binding="{Binding Row.ExpectedKmPerLiter, StringFormat=0.##}" Width="105" />
-                    <DataGridTemplateColumn Header="Status" Width="115">
+                    <DataGridTextColumn Header="Date" Binding="{Binding Row.FuelDate, Converter={StaticResource FriendlyDateTimeConverter}}" Width="1.4*" MinWidth="165" />
+                    <DataGridTextColumn Header="Plate No." Binding="{Binding Row.PlateNo}" Width="0.9*" MinWidth="100" />
+                    <DataGridTextColumn Header="Branch" Binding="{Binding Row.BranchName, Converter={StaticResource EmptyTextConverter}}" Width="1.1*" MinWidth="115" />
+                    <DataGridTextColumn Header="Liters" HeaderStyle="{StaticResource RightAlignedHeaderStyle}" ElementStyle="{StaticResource RightAlignedCellStyle}" Binding="{Binding Row.Liters, Converter={StaticResource FriendlyNumberConverter}}" Width="0.8*" MinWidth="85" />
+                    <DataGridTextColumn Header="Total Cost" HeaderStyle="{StaticResource RightAlignedHeaderStyle}" ElementStyle="{StaticResource RightAlignedCellStyle}" Binding="{Binding CostDisplay, Converter={StaticResource EmptyTextConverter}}" Width="1.0*" MinWidth="105" />
+                    <DataGridTextColumn Header="Odometer" HeaderStyle="{StaticResource RightAlignedHeaderStyle}" ElementStyle="{StaticResource RightAlignedCellStyle}" Binding="{Binding Row.Odometer, Converter={StaticResource FriendlyNumberConverter}}" Width="0.9*" MinWidth="95" />
+                    <DataGridTextColumn Header="Km/L" HeaderStyle="{StaticResource RightAlignedHeaderStyle}" ElementStyle="{StaticResource RightAlignedCellStyle}" Binding="{Binding KmPerLiterDisplay, Converter={StaticResource EmptyTextConverter}}" Width="0.7*" MinWidth="80" />
+                    <DataGridTextColumn Header="Expected Km/L" HeaderStyle="{StaticResource RightAlignedHeaderStyle}" ElementStyle="{StaticResource RightAlignedCellStyle}" Binding="{Binding Row.ExpectedKmPerLiter, Converter={StaticResource FriendlyNumberConverter}}" Width="0.9*" MinWidth="105" />
+                    <DataGridTemplateColumn Header="Status" SortMemberPath="Row.IsAbnormal" Width="115" MinWidth="105">
                         <DataGridTemplateColumn.CellTemplate>
                             <DataTemplate>
                                 <Border CornerRadius="12" Padding="10,4" HorizontalAlignment="Left" VerticalAlignment="Center">
@@ -63,7 +63,7 @@
                                             </Style.Triggers>
                                         </Style>
                                     </Border.Style>
-                                    <TextBlock Text="{Binding FlagText}" FontWeight="SemiBold">
+                                    <TextBlock Text="{Binding FlagText}" FontSize="13" FontWeight="SemiBold">
                                         <TextBlock.Style>
                                             <Style TargetType="TextBlock">
                                                 <Setter Property="Foreground" Value="#166534" />

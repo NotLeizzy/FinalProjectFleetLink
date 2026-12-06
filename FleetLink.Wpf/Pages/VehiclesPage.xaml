@@ -34,10 +34,10 @@
                       SelectionChanged="Grid_SelectionChanged"
                       MouseDoubleClick="Grid_MouseDoubleClick">
                 <DataGrid.Columns>
-                    <DataGridTextColumn Header="Plate No." Binding="{Binding PlateNo}" Width="110" />
-                    <DataGridTextColumn Header="Make / Model" Binding="{Binding MakeModel}" Width="*" />
-                    <DataGridTextColumn Header="Type" Binding="{Binding VehicleTypeName}" Width="110" />
-                    <DataGridTemplateColumn Header="Status" Width="150">
+                    <DataGridTextColumn Header="Plate No." Binding="{Binding PlateNo}" Width="0.9*" MinWidth="105" />
+                    <DataGridTextColumn Header="Make / Model" Binding="{Binding MakeModel, Converter={StaticResource EmptyTextConverter}}" Width="1.5*" MinWidth="150" />
+                    <DataGridTextColumn Header="Type" Binding="{Binding VehicleTypeName}" Width="0.9*" MinWidth="100" />
+                    <DataGridTemplateColumn Header="Status" SortMemberPath="StatusCode" Width="150" MinWidth="135">
                         <DataGridTemplateColumn.CellTemplate>
                             <DataTemplate>
                                 <controls:StatusChip StatusCode="{Binding StatusCode}"
@@ -47,11 +47,11 @@
                             </DataTemplate>
                         </DataGridTemplateColumn.CellTemplate>
                     </DataGridTemplateColumn>
-                    <DataGridTextColumn Header="Branch" Binding="{Binding BranchName}" Width="130" />
-                    <DataGridTextColumn Header="Capacity (kg)" Binding="{Binding CapacityKg, StringFormat=0.##}" Width="105" />
-                    <DataGridTextColumn Header="Km/L" Binding="{Binding ExpectedKmPerLiter, StringFormat=0.##}" Width="80" />
-                    <DataGridTextColumn Header="Odometer" Binding="{Binding CurrentOdometer}" Width="95" />
-                    <DataGridTextColumn Header="Reg. Expiry" Binding="{Binding RegistrationExpiry, StringFormat=yyyy-MM-dd}" Width="105" />
+                    <DataGridTextColumn Header="Branch" Binding="{Binding BranchName, Converter={StaticResource EmptyTextConverter}}" Width="1.1*" MinWidth="120" />
+                    <DataGridTextColumn Header="Capacity (kg)" HeaderStyle="{StaticResource RightAlignedHeaderStyle}" ElementStyle="{StaticResource RightAlignedCellStyle}" Binding="{Binding CapacityKg, Converter={StaticResource FriendlyNumberConverter}}" Width="0.9*" MinWidth="105" />
+                    <DataGridTextColumn Header="Km/L" HeaderStyle="{StaticResource RightAlignedHeaderStyle}" ElementStyle="{StaticResource RightAlignedCellStyle}" Binding="{Binding ExpectedKmPerLiter, Converter={StaticResource FriendlyNumberConverter}}" Width="0.7*" MinWidth="80" />
+                    <DataGridTextColumn Header="Odometer" HeaderStyle="{StaticResource RightAlignedHeaderStyle}" ElementStyle="{StaticResource RightAlignedCellStyle}" Binding="{Binding CurrentOdometer, Converter={StaticResource FriendlyNumberConverter}}" Width="0.9*" MinWidth="100" />
+                    <DataGridTextColumn Header="Reg. Expiry" Binding="{Binding RegistrationExpiry, Converter={StaticResource FriendlyDateTimeConverter}}" Width="1.0*" MinWidth="120" />
                 </DataGrid.Columns>
             </DataGrid>
         </Border>

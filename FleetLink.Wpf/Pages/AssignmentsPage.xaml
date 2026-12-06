@@ -31,39 +31,20 @@
                       SelectionChanged="Grid_SelectionChanged"
                       MouseDoubleClick="Grid_MouseDoubleClick">
                 <DataGrid.Columns>
-                    <DataGridTextColumn Header="Vehicle Plate" Binding="{Binding Item.PlateNo}" Width="120" />
-                    <DataGridTextColumn Header="Type" Binding="{Binding Item.VehicleType}" Width="110" />
-                    <DataGridTextColumn Header="Driver" Binding="{Binding Item.DriverName}" Width="*" />
-                    <DataGridTextColumn Header="Branch" Binding="{Binding Item.BranchName}" Width="140" />
-                    <DataGridTextColumn Header="Start Date" Binding="{Binding Item.StartDate, StringFormat=yyyy-MM-dd}" Width="110" />
-                    <DataGridTextColumn Header="End Date" Binding="{Binding Item.EndDate, StringFormat=yyyy-MM-dd}" Width="110" />
-                    <DataGridTemplateColumn Header="Status" Width="110">
+                    <DataGridTextColumn Header="Vehicle Plate" Binding="{Binding Item.PlateNo}" Width="1.0*" MinWidth="115" />
+                    <DataGridTextColumn Header="Type" Binding="{Binding Item.VehicleType}" Width="0.9*" MinWidth="100" />
+                    <DataGridTextColumn Header="Driver" Binding="{Binding Item.DriverName}" Width="1.5*" MinWidth="150" />
+                    <DataGridTextColumn Header="Branch" Binding="{Binding Item.BranchName, Converter={StaticResource EmptyTextConverter}}" Width="1.1*" MinWidth="125" />
+                    <DataGridTextColumn Header="Start Date" Binding="{Binding Item.StartDate, Converter={StaticResource FriendlyDateTimeConverter}}" Width="1.0*" MinWidth="120" />
+                    <DataGridTextColumn Header="End Date" Binding="{Binding Item.EndDate, Converter={StaticResource FriendlyDateTimeConverter}}" Width="1.0*" MinWidth="120" />
+                    <DataGridTemplateColumn Header="Status" SortMemberPath="IsCurrent" Width="115" MinWidth="105">
                         <DataGridTemplateColumn.CellTemplate>
                             <DataTemplate>
-                                <Border CornerRadius="12" Padding="10,4" HorizontalAlignment="Left" VerticalAlignment="Center">
-                                    <Border.Style>
-                                        <Style TargetType="Border">
-                                            <Setter Property="Background" Value="#FEE2E2" />
-                                            <Style.Triggers>
-                                                <DataTrigger Binding="{Binding IsCurrent}" Value="True">
-                                                    <Setter Property="Background" Value="#DCFCE7" />
-                                                </DataTrigger>
-                                            </Style.Triggers>
-                                        </Style>
-                                    </Border.Style>
-                                    <TextBlock Text="{Binding StatusText}" FontWeight="SemiBold">
-                                        <TextBlock.Style>
-                                            <Style TargetType="TextBlock">
-                                                <Setter Property="Foreground" Value="#B91C1C" />
-                                                <Style.Triggers>
-                                                    <DataTrigger Binding="{Binding IsCurrent}" Value="True">
-                                                        <Setter Property="Foreground" Value="#166534" />
-                                                    </DataTrigger>
-                                                </Style.Triggers>
-                                            </Style>
-                                        </TextBlock.Style>
-                                    </TextBlock>
-                                </Border>
+                                <controls:StatusChip IsActive="{Binding IsCurrent}"
+                                                     ActiveText="Current"
+                                                     InactiveText="Ended"
+                                                     HorizontalAlignment="Left"
+                                                     VerticalAlignment="Center" />
                             </DataTemplate>
                         </DataGridTemplateColumn.CellTemplate>
                     </DataGridTemplateColumn>

@@ -54,22 +54,22 @@ public partial class RoleDashboardPage : UserControl
         else if (_role == Role.MaintenanceOfficer)
         {
             ListTitle.Text = "Vehicles with maintenance due";
-            Add(ListGrid, "Plate No", nameof(MaintenanceUrgencyItem.PlateNo), 110);
-            Add(ListGrid, "What is Due", nameof(MaintenanceUrgencyItem.MaintenanceType), 120);
-            Add(ListGrid, "Due State", nameof(MaintenanceUrgencyItem.DueState), 110);
-            Add(ListGrid, "Due Date", nameof(MaintenanceUrgencyItem.ScheduledDate), 110, "yyyy-MM-dd");
-            Add(ListGrid, "Branch", nameof(MaintenanceUrgencyItem.BranchName), -1);
+            AddColumn(ListGrid, "Plate No", nameof(MaintenanceUrgencyItem.PlateNo), 0.9, 105);
+            AddColumn(ListGrid, "What is Due", nameof(MaintenanceUrgencyItem.MaintenanceType), 1.1, 120);
+            AddColumn(ListGrid, "Due State", nameof(MaintenanceUrgencyItem.DueState), 0.9, 105);
+            AddColumn(ListGrid, "Due Date", nameof(MaintenanceUrgencyItem.ScheduledDate), 1.0, 120, new FriendlyDateTimeConverter());
+            AddColumn(ListGrid, "Branch", nameof(MaintenanceUrgencyItem.BranchName), 1.2, 120, new EmptyTextConverter());
             AddQuickAction("Maintenance", Module.Maintenance);
         }
         else
         {
             ListTitle.Text = "Recent abnormal fuel logs";
-            Add(ListGrid, "Date", nameof(FuelDashboardAbnormalEntry.FuelDate), 140, "yyyy-MM-dd HH:mm");
-            Add(ListGrid, "Plate No", nameof(FuelDashboardAbnormalEntry.PlateNo), 110);
-            Add(ListGrid, "Branch", nameof(FuelDashboardAbnormalEntry.BranchName), -1);
-            Add(ListGrid, "Liters", nameof(FuelDashboardAbnormalEntry.Liters), 95, "0.##");
-            Add(ListGrid, "Total Cost", nameof(FuelDashboardAbnormalEntry.TotalCost), 110, "₱#,##0.00");
-            Add(ListGrid, "Actual Km/L", nameof(FuelDashboardAbnormalEntry.ActualKmPerLiter), 100, "0.##");
+            AddColumn(ListGrid, "Date", nameof(FuelDashboardAbnormalEntry.FuelDate), 1.4, 165, new FriendlyDateTimeConverter());
+            AddColumn(ListGrid, "Plate No", nameof(FuelDashboardAbnormalEntry.PlateNo), 0.9, 105);
+            AddColumn(ListGrid, "Branch", nameof(FuelDashboardAbnormalEntry.BranchName), 1.1, 115, new EmptyTextConverter());
+            AddNumericColumn(ListGrid, "Liters", nameof(FuelDashboardAbnormalEntry.Liters), 0.8, 85, new FriendlyNumberConverter());
+            AddNumericColumn(ListGrid, "Total Cost", nameof(FuelDashboardAbnormalEntry.TotalCost), 1.0, 105, new FriendlyCurrencyConverter());
+            AddNumericColumn(ListGrid, "Actual Km/L", nameof(FuelDashboardAbnormalEntry.ActualKmPerLiter), 0.9, 100, new FriendlyNumberConverter());
             AddQuickAction("Fuel Logs", Module.FuelMonitor);
             AddQuickAction("Reports", Module.Reports);
         }
@@ -81,22 +81,33 @@ public partial class RoleDashboardPage : UserControl
         {
             Content = label,
             Style = (Style)FindResource("SecondaryButtonStyle"),
-            MinWidth = 110,
-            Height = 36
+            MinWidth = 110
         };
         button.Click += (_, _) => NavigateRequested?.Invoke(targetModule, null);
         QuickActionsPanel.Children.Add(button);
     }
 
-    private static void Add(DataGrid grid, string header, string path, double width, string? format = null)
+    private static void AddColumn(DataGrid grid, string header, string path, double starWeight, double minWidth, System.Windows.Data.IValueConverter? converter = null)
     {
-        var binding = new System.Windows.Data.Binding(path);
-        if (format is not null) binding.StringFormat = format;
         grid.Columns.Add(new DataGridTextColumn
         {
             Header = header,
-            Binding = binding,
-            Width = width < 0 ? new DataGridLength(1, DataGridLengthUnitType.Star) : new DataGridLength(width)
+            Binding = new System.Windows.Data.Binding(path) { Converter = converter },
+            Width = new DataGridLength(starWeight, DataGridLengthUnitType.Star),
+            MinWidth = minWidth
+        });
+    }
+
+    private void AddNumericColumn(DataGrid grid, string header, string path, double starWeight, double minWidth, System.Windows.Data.IValueConverter? converter = null)
+    {
+        grid.Columns.Add(new DataGridTextColumn
+        {
+            Header = header,
+            HeaderStyle = (Style)FindResource("RightAlignedHeaderStyle"),
+            ElementStyle = (Style)FindResource("RightAlignedCellStyle"),
+            Binding = new System.Windows.Data.Binding(path) { Converter = converter },
+            Width = new DataGridLength(starWeight, DataGridLengthUnitType.Star),
+            MinWidth = minWidth
         });
     }
 

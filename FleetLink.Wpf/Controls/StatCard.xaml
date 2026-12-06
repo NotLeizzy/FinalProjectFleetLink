@@ -1,7 +1,37 @@
 <UserControl x:Class="FleetLink.Wpf.Controls.StatCard"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-    <Border Style="{StaticResource CardStyle}">
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Cursor="Hand">
+    <Border x:Name="CardBorder" Background="{StaticResource CardBrush}" BorderThickness="1" CornerRadius="12" Padding="20">
+        <Border.BorderBrush>
+            <SolidColorBrush x:Name="CardBorderBrush" Color="#E2E8F0" />
+        </Border.BorderBrush>
+        <Border.RenderTransform>
+            <TranslateTransform x:Name="CardTransform" Y="0" />
+        </Border.RenderTransform>
+        <Border.Effect>
+            <DropShadowEffect x:Name="CardShadow" BlurRadius="18" ShadowDepth="2" Opacity="0.12" Color="#0F2942" />
+        </Border.Effect>
+        <Border.Triggers>
+            <EventTrigger RoutedEvent="MouseEnter">
+                <BeginStoryboard>
+                    <Storyboard>
+                        <ColorAnimation Storyboard.TargetName="CardBorderBrush" Storyboard.TargetProperty="Color" To="#F5A623" Duration="0:0:0.14" />
+                        <DoubleAnimation Storyboard.TargetName="CardTransform" Storyboard.TargetProperty="Y" To="-1.5" Duration="0:0:0.14" />
+                        <DoubleAnimation Storyboard.TargetName="CardShadow" Storyboard.TargetProperty="Opacity" To="0.22" Duration="0:0:0.14" />
+                    </Storyboard>
+                </BeginStoryboard>
+            </EventTrigger>
+            <EventTrigger RoutedEvent="MouseLeave">
+                <BeginStoryboard>
+                    <Storyboard>
+                        <ColorAnimation Storyboard.TargetName="CardBorderBrush" Storyboard.TargetProperty="Color" To="#E2E8F0" Duration="0:0:0.14" />
+                        <DoubleAnimation Storyboard.TargetName="CardTransform" Storyboard.TargetProperty="Y" To="0" Duration="0:0:0.14" />
+                        <DoubleAnimation Storyboard.TargetName="CardShadow" Storyboard.TargetProperty="Opacity" To="0.12" Duration="0:0:0.14" />
+                    </Storyboard>
+                </BeginStoryboard>
+            </EventTrigger>
+        </Border.Triggers>
         <Grid>
             <Grid.ColumnDefinitions><ColumnDefinition Width="44" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
             <Border Width="38" Height="38" CornerRadius="10" Background="#FFF1D6" VerticalAlignment="Top">
