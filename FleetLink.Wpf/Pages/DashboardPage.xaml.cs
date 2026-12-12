@@ -209,7 +209,7 @@ public partial class DashboardPage : UserControl
                     new("Total Vehicles", snapshot.Kpis.TotalVehicles.ToString(), "\uE804", Module.Vehicles),
                     new("Active Drivers", snapshot.Kpis.ActiveDrivers.ToString(), "\uE716", Module.Drivers, DriverStatus.Active),
                     new("Trips Today", snapshot.Kpis.TripsToday.ToString(), "\uE707", Module.Reports, ReportType.TripsSummary),
-                    new("Maintenance Due", snapshot.Kpis.MaintenanceDue.ToString(), "\uE90F", Module.Reports, ReportType.OverdueUpcomingMaintenance)
+                    new("Maintenance Due", snapshot.Kpis.MaintenanceDue.ToString(), "\uE90F", Module.Reports, ReportType.MaintenanceHistory)
                 ])
                 : new ObservableCollection<KpiDisplay>(
                 [

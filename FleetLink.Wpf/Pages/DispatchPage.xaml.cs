@@ -78,7 +78,6 @@ public partial class DispatchPage : UserControl
             else
             {
                 _checks = [];
-                ChecksGrid.ItemsSource = Array.Empty<CheckRow>();
                 SummaryText.Text = "No scheduled trips available to dispatch.";
                 SummaryBanner.Background = new SolidColorBrush(Color.FromRgb(241, 245, 249));
                 SummaryText.Foreground = (Brush)FindResource("NavyBrush");
@@ -104,7 +103,6 @@ public partial class DispatchPage : UserControl
         try
         {
             _checks = await _dispatchService.RunChecksAsync(trip.TripId);
-            ChecksGrid.ItemsSource = _checks.Select(c => new CheckRow(c.Code, c.Name, c.Passed, c.Passed ? "Pass" : "Fail", c.Message)).ToList();
             var passed = _checks.Count(c => c.Passed);
             var failed = _checks.Count - passed;
             SummaryText.Text = failed == 0
@@ -157,7 +155,6 @@ public partial class DispatchPage : UserControl
             _checks = result.Checks;
             if (!result.Success)
             {
-                ChecksGrid.ItemsSource = _checks.Select(c => new CheckRow(c.Code, c.Name, c.Passed, c.Passed ? "Pass" : "Fail", c.Message)).ToList();
                 MessageDialog.Warning(owner, result.ErrorMessage ?? "Dispatch failed.", "Dispatch");
                 await LoadChecksAsync();
                 return;
@@ -178,6 +175,5 @@ public partial class DispatchPage : UserControl
     }
 
     private sealed record TripOption(int TripId, string Display);
-    private sealed record CheckRow(string Code, string Name, bool Passed, string ResultText, string Message);
     private sealed record DispatchedTripRow(TripListItem Item, int StatusCode);
 }
