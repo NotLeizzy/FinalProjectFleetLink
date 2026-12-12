@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
@@ -7,7 +8,9 @@ using System.Windows.Threading;
 using FinalProjectFleetLink.Data;
 using FinalProjectFleetLink.Helpers;
 using FinalProjectFleetLink.Models;
+using FinalProjectFleetLink.Services;
 using FleetLink.Wpf.Controls;
+using FleetLink.Wpf.Helpers;
 using FleetLink.Wpf.Pages;
 
 namespace FleetLink.Wpf;
@@ -27,12 +30,25 @@ public partial class MainWindow : Window
         _toastTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3.5) };
         _toastTimer.Tick += (_, _) => HideToast();
         Loaded += MainWindow_Loaded;
-        Closed += (_, _) => ToastService.Unregister(ShowToast);
+        Closing += (_, _) =>
+        {
+            if (Session.IsLoggedIn)
+            {
+                App.SyncCoordinator.TriggerSyncOnExit();
+            }
+        };
+        Closed += (_, _) =>
+        {
+            App.SyncCoordinator.StateChanged -= SyncCoordinator_StateChanged;
+            ToastService.Unregister(ShowToast);
+        };
     }
 
     private async void MainWindow_Loaded(object sender, RoutedEventArgs e)
     {
         ToastService.Register(ShowToast);
+        App.SyncCoordinator.StateChanged += SyncCoordinator_StateChanged;
+        ApplySyncSnapshot(App.SyncCoordinator.CurrentState);
         var user = Session.CurrentUser;
         if (user is null)
         {
@@ -46,6 +62,7 @@ public partial class MainWindow : Window
         UserBranch.Text = user.IsHeadOffice ? "Head Office" : await GetBranchNameAsync(user.BranchId);
         BranchChip.Text = UserBranch.Text;
         BuildMenu(user.Role);
+        App.SyncCoordinator.TriggerSyncAfterLogin();
     }
 
     private void BuildMenu(Role role)
@@ -234,7 +251,7 @@ public partial class MainWindow : Window
     private void ShowToast(string message, ToastKind kind, string? actionLabel, Action? onAction)
     {
         _toastTimer.Stop();
-        ToastText.Text = message;
+        ToastText.Text = SecretRedactor.Redact(message);
         if (!string.IsNullOrWhiteSpace(actionLabel) && onAction is not null)
         {
             _toastAction = onAction;
@@ -288,6 +305,119 @@ public partial class MainWindow : Window
     }
 
     private void DismissToast_Click(object sender, RoutedEventArgs e) => HideToast();
+
+    private void SyncCoordinator_StateChanged(object? sender, SyncStatusSnapshot snapshot)
+    {
+        if (!Dispatcher.CheckAccess())
+        {
+            Dispatcher.BeginInvoke(() => ApplySyncSnapshot(snapshot));
+            return;
+        }
+
+        ApplySyncSnapshot(snapshot);
+    }
+
+    private void ApplySyncSnapshot(SyncStatusSnapshot snapshot)
+    {
+        SyncNowButton.IsEnabled = !snapshot.IsSyncing;
+
+        switch (snapshot.ConnectionState)
+        {
+            case SyncConnectionState.Online:
+                SyncStatusLabel.Text = "Online";
+                SyncStatusDot.Fill = new SolidColorBrush(Color.FromRgb(46, 157, 104));
+                SyncStatusPill.Background = new SolidColorBrush(Color.FromArgb(46, 46, 157, 104));
+                SyncStatusPill.ToolTip = SecretRedactor.Redact(snapshot.Reason ?? "Connected to cloud database.");
+                break;
+            case SyncConnectionState.Syncing:
+                SyncStatusLabel.Text = "Syncing";
+                SyncStatusDot.Fill = new SolidColorBrush(Color.FromRgb(245, 166, 35));
+                SyncStatusPill.Background = new SolidColorBrush(Color.FromArgb(48, 245, 166, 35));
+                SyncStatusPill.ToolTip = "Syncing with cloud database...";
+                break;
+            case SyncConnectionState.CloudBlocked:
+                SyncStatusLabel.Text = "Blocked";
+                SyncStatusDot.Fill = new SolidColorBrush(Color.FromRgb(239, 68, 68));
+                SyncStatusPill.Background = new SolidColorBrush(Color.FromArgb(52, 239, 68, 68));
+                SyncStatusPill.ToolTip = SecretRedactor.Redact(
+                    !string.IsNullOrWhiteSpace(snapshot.Reason)
+                        ? snapshot.Reason
+                        : CloudFailureClassifier.GetUserMessage(snapshot.FailureKind));
+                break;
+            default:
+                SyncStatusLabel.Text = "Offline";
+                SyncStatusDot.Fill = new SolidColorBrush(Color.FromRgb(148, 163, 184));
+                SyncStatusPill.Background = new SolidColorBrush(Color.FromArgb(40, 255, 255, 255));
+                SyncStatusPill.ToolTip = SecretRedactor.Redact(
+                    !string.IsNullOrWhiteSpace(snapshot.Reason)
+                        ? snapshot.Reason
+                        : CloudFailureClassifier.NetworkUnreachableMessage);
+                break;
+        }
+
+        SyncLastSyncedText.Text = snapshot.LastSyncedUtc.HasValue
+            ? $"Last synced: {snapshot.LastSyncedUtc.Value.ToLocalTime().ToString("HH:mm", CultureInfo.InvariantCulture)}"
+            : "Last synced: Never";
+
+        var conflictWord = snapshot.ConflictCount == 1 ? "conflict" : "conflicts";
+        SyncConflictText.Text = $"{snapshot.ConflictCount} {conflictWord}";
+        SyncConflictText.Foreground = snapshot.ConflictCount > 0
+            ? new SolidColorBrush(Color.FromRgb(245, 166, 35))
+            : new SolidColorBrush(Color.FromRgb(191, 211, 226));
+    }
+
+    private async void SyncNowButton_Click(object sender, RoutedEventArgs e)
+    {
+        SyncNowButton.IsEnabled = false;
+        try
+        {
+            var result = await App.SyncCoordinator.SyncNowAsync();
+            if (!IsLoaded)
+            {
+                return;
+            }
+
+            switch (result.Status)
+            {
+                case SyncRunStatus.Success when result.ConflictCount > 0:
+                    ToastService.Warning($"Sync finished ({result.PushedCount} pushed, {result.PulledCount} pulled, {result.ConflictCount} conflict(s)).");
+                    break;
+                case SyncRunStatus.Success:
+                    ToastService.Success($"Sync complete ({result.PushedCount} pushed, {result.PulledCount} pulled).");
+                    break;
+                case SyncRunStatus.CloudBlocked when result.IsThrottled:
+                    ToastService.Warning(SecretRedactor.Redact(result.Message ?? "Please wait before trying again."));
+                    break;
+                case SyncRunStatus.CloudBlocked:
+                    ToastService.Error(SecretRedactor.Redact(result.Message ?? CloudFailureClassifier.GetUserMessage(result.FailureKind)));
+                    break;
+                case SyncRunStatus.Offline:
+                    ToastService.Warning(SecretRedactor.Redact(result.Message ?? CloudFailureClassifier.GetUserMessage(result.FailureKind)));
+                    break;
+                case SyncRunStatus.PartialFailure:
+                    ToastService.Error(SecretRedactor.Redact($"Sync completed with {result.FailedCount} failed item(s) and {result.ConflictCount} conflict(s)."));
+                    break;
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // Ignore cancellation on window/app close.
+        }
+        catch (Exception ex)
+        {
+            if (IsLoaded)
+            {
+                ToastService.Error(SecretRedactor.Redact($"Sync failed: {ex.Message}"));
+            }
+        }
+        finally
+        {
+            if (IsLoaded)
+            {
+                SyncNowButton.IsEnabled = !App.SyncCoordinator.CurrentState.IsSyncing;
+            }
+        }
+    }
 
     private void RefreshButton_Click(object sender, RoutedEventArgs e)
     {

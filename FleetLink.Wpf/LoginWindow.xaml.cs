@@ -4,6 +4,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Threading;
+using FinalProjectFleetLink.Helpers;
 using FinalProjectFleetLink.Services;
 
 namespace FleetLink.Wpf;
@@ -135,7 +136,7 @@ public partial class LoginWindow : Window
         }
         catch (Exception ex)
         {
-            ShowError($"Login failed. {ex.Message}");
+            ShowError(SecretRedactor.Redact($"Login failed. {ex.Message}"));
         }
         finally
         {

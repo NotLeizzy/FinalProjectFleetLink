@@ -23,6 +23,8 @@ public partial class VehicleAssignment : ISyncableEntity
 
     public byte SyncStatus { get; set; }
 
+    public byte[] RowVer { get; set; } = [];
+
     public virtual Driver Driver { get; set; } = null!;
 
     public virtual Vehicle Vehicle { get; set; } = null!;

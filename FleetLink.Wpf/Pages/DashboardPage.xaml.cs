@@ -18,7 +18,10 @@ public partial class DashboardPage : UserControl
     private CancellationTokenSource? _loadCts;
     private bool _loading;
 
-    private sealed record KpiDisplay(string Label, string Value, string Icon, Module TargetModule, object? Filter = null);
+    private sealed record KpiDisplay(string Label, string Value, string Icon, Module? TargetModule, object? Filter = null)
+    {
+        public Cursor CardCursor => TargetModule.HasValue ? Cursors.Hand : Cursors.Arrow;
+    }
 
     public event Action<Module, object?>? NavigateRequested;
 
@@ -61,12 +64,63 @@ public partial class DashboardPage : UserControl
             Width = new DataGridLength(0.9, DataGridLengthUnitType.Star),
             MinWidth = 115
         });
+
+        AbnormalFuelGrid.AutoGenerateColumns = false;
+        AbnormalFuelGrid.Columns.Add(new DataGridTextColumn
+        {
+            Header = "Date",
+            Binding = new System.Windows.Data.Binding(nameof(AbnormalFuelItem.FuelDate)) { Converter = new FriendlyDateTimeConverter() },
+            Width = new DataGridLength(1.3, DataGridLengthUnitType.Star),
+            MinWidth = 155
+        });
+        AbnormalFuelGrid.Columns.Add(new DataGridTextColumn
+        {
+            Header = "Plate No.",
+            Binding = new System.Windows.Data.Binding(nameof(AbnormalFuelItem.PlateNo)),
+            Width = new DataGridLength(0.9, DataGridLengthUnitType.Star),
+            MinWidth = 100
+        });
+        AbnormalFuelGrid.Columns.Add(new DataGridTextColumn
+        {
+            Header = "Branch",
+            Binding = new System.Windows.Data.Binding(nameof(AbnormalFuelItem.Branch)) { Converter = new EmptyTextConverter() },
+            Width = new DataGridLength(1.1, DataGridLengthUnitType.Star),
+            MinWidth = 115
+        });
+        AbnormalFuelGrid.Columns.Add(new DataGridTextColumn
+        {
+            Header = "Liters",
+            HeaderStyle = (Style)FindResource("RightAlignedHeaderStyle"),
+            ElementStyle = (Style)FindResource("RightAlignedCellStyle"),
+            Binding = new System.Windows.Data.Binding(nameof(AbnormalFuelItem.Liters)) { Converter = new FriendlyNumberConverter() },
+            Width = new DataGridLength(0.8, DataGridLengthUnitType.Star),
+            MinWidth = 85
+        });
+        AbnormalFuelGrid.Columns.Add(new DataGridTextColumn
+        {
+            Header = "Total Cost",
+            HeaderStyle = (Style)FindResource("RightAlignedHeaderStyle"),
+            ElementStyle = (Style)FindResource("RightAlignedCellStyle"),
+            Binding = new System.Windows.Data.Binding(nameof(AbnormalFuelItem.TotalCost)) { Converter = new FriendlyCurrencyConverter() },
+            Width = new DataGridLength(0.9, DataGridLengthUnitType.Star),
+            MinWidth = 100
+        });
+        AbnormalFuelGrid.Columns.Add(new DataGridTextColumn
+        {
+            Header = "Odometer",
+            HeaderStyle = (Style)FindResource("RightAlignedHeaderStyle"),
+            ElementStyle = (Style)FindResource("RightAlignedCellStyle"),
+            Binding = new System.Windows.Data.Binding(nameof(AbnormalFuelItem.Odometer)) { Converter = new FriendlyNumberConverter() },
+            Width = new DataGridLength(0.9, DataGridLengthUnitType.Star),
+            MinWidth = 95
+        });
     }
 
     private void ConfigureQuickActions()
     {
         QuickActionsPanel.Children.Clear();
         var isAdmin = Session.CurrentUser?.Role == Role.Administrator;
+        AbnormalFuelCard.Visibility = isAdmin ? Visibility.Collapsed : Visibility.Visible;
         if (isAdmin)
         {
             Header.Subtitle = "Calm system-wide overview across branches";
@@ -108,7 +162,7 @@ public partial class DashboardPage : UserControl
             {
                 BranchComboBox.SelectedIndex = 0;
             }
-            if (Session.CurrentUser?.Role == Role.FleetManager && !Session.IsHeadOffice)
+            if (!Session.IsHeadOffice)
             {
                 BranchComboBox.IsEnabled = false;
             }
@@ -144,7 +198,10 @@ public partial class DashboardPage : UserControl
             ct.ThrowIfCancellationRequested();
 
             HideInlineError();
-            var isAdmin = Session.CurrentUser?.Role == Role.Administrator;
+            var role = Session.CurrentUser?.Role ?? Role.FleetManager;
+            var isAdmin = role == Role.Administrator;
+            AbnormalFuelCard.Visibility = isAdmin ? Visibility.Collapsed : Visibility.Visible;
+            Module? IfAccessible(Module module) => Permissions.CanAccess(role, module) ? module : null;
 
             KpiItems.ItemsSource = isAdmin
                 ? new ObservableCollection<KpiDisplay>(
@@ -156,17 +213,24 @@ public partial class DashboardPage : UserControl
                 ])
                 : new ObservableCollection<KpiDisplay>(
                 [
-                    new("Available", snapshot.Kpis.AvailableVehicles.ToString(), "\uE73E", Module.Vehicles, VehicleStatus.Available),
-                    new("On Trip", snapshot.Kpis.VehiclesOnTrip.ToString(), "\uE707", Module.Vehicles, VehicleStatus.OnTrip),
-                    new("In Maintenance", snapshot.Kpis.VehiclesInMaintenance.ToString(), "\uE90F", Module.Vehicles, VehicleStatus.InMaintenance),
-                    new("Vehicles Without Driver", snapshot.Kpis.VehiclesWithoutCurrentDriver.ToString(), "\uE8AB", Module.Assignments),
-                    new("Abnormal Fuel Flags", snapshot.Kpis.AbnormalFuelFlags.ToString(), "\uE83A", Module.FuelMonitor, true)
+                    new("Total Vehicles", snapshot.Kpis.TotalVehicles.ToString("N0"), "\uE804", IfAccessible(Module.Vehicles)),
+                    new("Vehicles Without Driver", snapshot.Kpis.VehiclesWithoutCurrentDriver.ToString("N0"), "\uE8AB", IfAccessible(Module.Assignments)),
+                    new("Trips In Transit", snapshot.Kpis.TripsInTransit.ToString("N0"), "\uE806", IfAccessible(Module.Reports), ReportType.TripsSummary),
+                    new("Maintenance Due", snapshot.Kpis.MaintenanceDue.ToString("N0"), "\uE90F", IfAccessible(Module.Reports), ReportType.OverdueUpcomingMaintenance)
                 ]);
 
             ExpiringGrid.ItemsSource = snapshot.ExpiringItems;
             var hasExpiring = snapshot.ExpiringItems.Count > 0;
             ExpiringGrid.Visibility = hasExpiring ? Visibility.Visible : Visibility.Collapsed;
             ExpiringEmpty.Visibility = hasExpiring ? Visibility.Collapsed : Visibility.Visible;
+
+            if (!isAdmin)
+            {
+                AbnormalFuelGrid.ItemsSource = snapshot.RecentAbnormalFuelLogs;
+                var hasAbnormal = snapshot.RecentAbnormalFuelLogs.Count > 0;
+                AbnormalFuelGrid.Visibility = hasAbnormal ? Visibility.Visible : Visibility.Collapsed;
+                AbnormalFuelEmpty.Visibility = hasAbnormal ? Visibility.Collapsed : Visibility.Visible;
+            }
 
             _lastStatuses = snapshot.VehicleStatuses;
             DrawChart(_lastStatuses);
@@ -268,9 +332,9 @@ public partial class DashboardPage : UserControl
 
     private void KpiCard_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
     {
-        if (sender is FrameworkElement { DataContext: KpiDisplay kpi })
+        if (sender is FrameworkElement { DataContext: KpiDisplay { TargetModule: Module targetModule } kpi })
         {
-            NavigateRequested?.Invoke(kpi.TargetModule, kpi.Filter);
+            NavigateRequested?.Invoke(targetModule, kpi.Filter);
         }
     }
 

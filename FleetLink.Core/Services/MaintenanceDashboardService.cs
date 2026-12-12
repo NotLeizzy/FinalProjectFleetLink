@@ -119,9 +119,10 @@ public sealed class MaintenanceDashboardService
     private static void EnsureAccess()
     {
         var user = Session.CurrentUser ?? throw new UnauthorizedAccessException("A logged-in user is required.");
-        if (Permissions.GetAccessLevel(user.Role, Module.Maintenance) == AccessLevel.None)
+        if (user.Role != Role.MaintenanceOfficer
+            || Permissions.GetAccessLevel(user.Role, Module.Maintenance) != AccessLevel.Full)
         {
-            throw new UnauthorizedAccessException("You do not have permission to view maintenance data.");
+            throw new UnauthorizedAccessException("Only Maintenance Officers can access the maintenance dashboard.");
         }
     }
 }

@@ -33,6 +33,8 @@ public partial class Vehicle : ISyncableEntity
 
     public byte SyncStatus { get; set; }
 
+    public byte[] RowVer { get; set; } = [];
+
     public virtual Branch Branch { get; set; } = null!;
 
     public virtual ICollection<FuelLog> FuelLogs { get; set; } = new List<FuelLog>();

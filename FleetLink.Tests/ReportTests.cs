@@ -48,7 +48,7 @@ public sealed class ReportTests(TestDatabaseFixture fixture) : IAsyncLifetime
     [Trait("TestId", "I1")]
     public async Task I1_DashboardAndReportVehiclesByStatus_MatchesDirectDbCount()
     {
-        await SessionHelper.LoginAsAsync(Role.Administrator);
+        await SessionHelper.LoginAsAsync(Role.FleetManager);
 
         await using var db = DbContextFactory.Create();
         var expectedCount = await db.Vehicles.CountAsync();
@@ -195,7 +195,7 @@ public sealed class ReportTests(TestDatabaseFixture fixture) : IAsyncLifetime
         Assert.Equal(0xBF, bytes[2]);
 
         // Vehicle list check for names instead of enum numbers
-        await SessionHelper.LoginAsAsync(Role.Administrator);
+        await SessionHelper.LoginAsAsync(Role.FleetManager);
         var vehReport = await reportsService.GetReportAsync(ReportType.VehicleList, null, null, null);
         var statusIdx = vehReport.Columns.ToList().IndexOf("Status");
         var typeIdx = vehReport.Columns.ToList().IndexOf("Vehicle Type");

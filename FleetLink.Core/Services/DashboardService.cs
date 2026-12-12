@@ -60,13 +60,14 @@ public sealed class DashboardService
         var sevenDaysFromToday = todayDate.AddDays(7);
         var thirtyDaysAgo = today.AddDays(-30);
 
-        var vehicles = db.Vehicles.AsNoTracking();
-        var drivers = db.Drivers.AsNoTracking();
-        var trips = db.Trips.AsNoTracking();
+        var vehicles = db.Vehicles.AsNoTracking().ForCurrentBranch();
+        var drivers = db.Drivers.AsNoTracking().ForCurrentBranch();
+        var trips = db.Trips.AsNoTracking().ForCurrentBranch();
         var fuelLogs = db.FuelLogs.AsNoTracking().ForCurrentBranch();
         var maintenance = db.Maintenances.AsNoTracking().ForCurrentBranch();
         var currentAssignments = db.VehicleAssignments
             .AsNoTracking()
+            .ForCurrentBranch()
             .Where(assignment => assignment.EndDate == null);
 
         if (branchId.HasValue)

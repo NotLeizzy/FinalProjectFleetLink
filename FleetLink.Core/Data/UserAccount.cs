@@ -29,6 +29,8 @@ public partial class UserAccount : ISyncableEntity
 
     public byte SyncStatus { get; set; }
 
+    public byte[] RowVer { get; set; } = [];
+
     public virtual Branch? Branch { get; set; }
 
     public virtual ICollection<Dispatch> Dispatches { get; set; } = new List<Dispatch>();

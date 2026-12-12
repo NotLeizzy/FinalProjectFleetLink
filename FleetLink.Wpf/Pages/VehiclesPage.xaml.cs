@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -5,6 +6,7 @@ using FinalProjectFleetLink.Helpers;
 using FinalProjectFleetLink.Models;
 using FinalProjectFleetLink.Services;
 using FleetLink.Wpf.Controls;
+using FleetLink.Wpf.Helpers;
 
 namespace FleetLink.Wpf.Pages;
 
@@ -58,7 +60,6 @@ public partial class VehiclesPage : UserControl
         PrimaryButton.Visibility = _canEdit ? Visibility.Visible : Visibility.Collapsed;
         EditButton.Visibility = _canEdit ? Visibility.Visible : Visibility.Collapsed;
         StateButton.Visibility = _canEdit ? Visibility.Visible : Visibility.Collapsed;
-        DeleteButton.Visibility = _canEdit ? Visibility.Visible : Visibility.Collapsed;
 
         try
         {
@@ -102,13 +103,36 @@ public partial class VehiclesPage : UserControl
     private void UpdateActionButtons()
     {
         var sel = Grid.SelectedItem as VehicleListItem;
+        ExportButton.IsEnabled = Grid.ItemsSource is IReadOnlyList<VehicleListItem>;
         EditButton.IsEnabled = _canEdit && sel is not null;
         StateButton.IsEnabled = _canEdit && sel is not null;
-        DeleteButton.IsEnabled = _canEdit && sel is not null;
         if (sel is not null)
         {
             StateButton.Content = sel.StatusCode == (int)VehicleStatus.Inactive ? "Activate" : "Deactivate";
         }
+    }
+
+    private void ExportButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (Grid.ItemsSource is not IReadOnlyList<VehicleListItem> rows) return;
+
+        var report = new ReportResult(
+            "Vehicle list",
+            ["Plate No", "Branch", "Vehicle Type", "Status", "Make/Model", "Capacity Kg", "Registration Expiry", "Current Odometer"],
+            rows.Select(vehicle => (IReadOnlyList<string>)[
+                vehicle.PlateNo,
+                vehicle.BranchName,
+                vehicle.VehicleTypeName,
+                vehicle.StatusName,
+                vehicle.MakeModel ?? string.Empty,
+                vehicle.CapacityKg.ToString("0.##", CultureInfo.InvariantCulture),
+                vehicle.RegistrationExpiry.ToString("yyyy-MM-dd"),
+                vehicle.CurrentOdometer.ToString(CultureInfo.InvariantCulture)
+            ]).ToList());
+
+        var branchLabel = (BranchFilter.SelectedItem as BranchFilterOption)?.DisplayName
+            ?? (Session.IsHeadOffice ? "All branches" : "Assigned branch");
+        ReportPdfExporter.ExportWithDialog(Window.GetWindow(this)!, report, branchLabel, "All dates");
     }
 
     private async void PrimaryButton_Click(object sender, RoutedEventArgs e)
@@ -175,20 +199,6 @@ public partial class VehiclesPage : UserControl
                 await RefreshAsync();
             }, Busy, "Vehicle Action Error");
         }
-    }
-
-    private async void DeleteButton_Click(object sender, RoutedEventArgs e)
-    {
-        if (!_canEdit || Grid.SelectedItem is not VehicleListItem sel) return;
-        var owner = Window.GetWindow(this)!;
-        if (MessageDialog.Confirm(owner, $"Delete vehicle {sel.PlateNo}?", "Confirm Delete") != MessageBoxResult.Yes) return;
-
-        await ServiceCallHelper.RunAsync(owner, async () =>
-        {
-            var msg = await _service.DeleteAsync(sel.VehicleId);
-            ToastService.Success(msg ?? "Deleted.");
-            await RefreshAsync();
-        }, Busy, "Delete Error");
     }
 
     private void Grid_SelectionChanged(object sender, SelectionChangedEventArgs e)

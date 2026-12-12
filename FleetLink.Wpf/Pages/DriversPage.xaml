@@ -20,9 +20,14 @@
                 <CheckBox x:Name="IncludeInactive" Content="Include inactive" VerticalAlignment="Center" Checked="FilterChanged" Unchecked="FilterChanged" />
             </StackPanel>
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                <Button x:Name="ExportButton" Style="{StaticResource SecondaryButtonStyle}" IsEnabled="False" Click="ExportButton_Click">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <TextBlock Text="&#xEA90;" FontFamily="{StaticResource FluentIconsFont}" FontSize="15" Margin="0,0,6,0" VerticalAlignment="Center" />
+                        <TextBlock Text="Export PDF" VerticalAlignment="Center" />
+                    </StackPanel>
+                </Button>
                 <Button x:Name="EditButton" Content="Edit" Style="{StaticResource SecondaryButtonStyle}" Click="EditButton_Click" />
                 <Button x:Name="StateButton" Content="Deactivate" Style="{StaticResource SecondaryButtonStyle}" Click="StateButton_Click" />
-                <Button x:Name="DeleteButton" Content="Delete" Style="{StaticResource DangerButtonStyle}" Click="DeleteButton_Click" />
                 <Button x:Name="PrimaryButton" Content="Add driver" Style="{StaticResource PrimaryButtonStyle}" MinWidth="110" Margin="0" Click="PrimaryButton_Click" />
             </StackPanel>
         </DockPanel>

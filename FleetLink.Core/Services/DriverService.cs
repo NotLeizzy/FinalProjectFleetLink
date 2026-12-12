@@ -220,39 +220,6 @@ public sealed class DriverService
             "activate the driver");
     }
 
-    /// <summary>Soft-delete when related records exist.</summary>
-    public async Task<string?> DeleteAsync(int driverId)
-    {
-        EnsureCanEdit();
-        ValidateIdentifier(driverId, "driver");
-        await using var db = DbContextFactory.Create();
-        var driver = await db.Drivers.SingleOrDefaultAsync(d => d.DriverId == driverId)
-            ?? throw new InvalidOperationException("The selected driver was not found.");
-        EnsureBranchScope(driver.BranchId);
-
-        var blocking = await GetBlockingReason(db, driverId);
-        if (blocking is not null)
-            throw new InvalidOperationException($"Driver cannot be deleted or deactivated: {blocking}");
-
-        bool hasRecords = await db.Trips.AnyAsync(t => t.DriverId == driverId)
-            || await db.VehicleAssignments.AnyAsync(a => a.DriverId == driverId);
-
-        if (hasRecords)
-        {
-            driver.Status = (int)DriverStatus.Inactive;
-            await ServiceErrors.ExecuteDatabaseAsync(
-                () => db.SaveChangesAsync(),
-                "retire the driver");
-            return "This driver has related records and cannot be permanently deleted. They have been set to Inactive instead.";
-        }
-
-        db.Drivers.Remove(driver);
-        await ServiceErrors.ExecuteDatabaseAsync(
-            () => db.SaveChangesAsync(),
-            "delete the driver");
-        return null;
-    }
-
     // ── Helpers ─────────────────────────────────────────────────────────
 
     private static async Task<string?> GetBlockingReason(FleetLinkDbContext db, int driverId)

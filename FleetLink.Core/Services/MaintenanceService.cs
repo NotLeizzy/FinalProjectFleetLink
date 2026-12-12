@@ -572,10 +572,10 @@ public sealed class MaintenanceService
     private static void EnsureScheduleAccess()
     {
         var user = Session.CurrentUser ?? throw new UnauthorizedAccessException("A logged-in user is required.");
-        var access = Permissions.GetAccessLevel(user.Role, Module.Maintenance);
-        if (access is not (AccessLevel.Full or AccessLevel.ScheduleOnly))
+        if (Permissions.GetAccessLevel(user.Role, Module.Maintenance) != AccessLevel.Full
+            || user.Role != Role.MaintenanceOfficer)
         {
-            throw new UnauthorizedAccessException("You do not have permission to schedule Maintenance.");
+            throw new UnauthorizedAccessException("Only Maintenance Officers can schedule or manage Maintenance.");
         }
     }
 

@@ -16,6 +16,8 @@ public partial class TripShipment : ISyncableEntity
 
     public byte SyncStatus { get; set; }
 
+    public byte[] RowVer { get; set; } = [];
+
     public virtual Trip Trip { get; set; } = null!;
 
     public virtual Shipment Shipment { get; set; } = null!;

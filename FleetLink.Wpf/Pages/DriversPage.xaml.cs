@@ -5,6 +5,7 @@ using FinalProjectFleetLink.Helpers;
 using FinalProjectFleetLink.Models;
 using FinalProjectFleetLink.Services;
 using FleetLink.Wpf.Controls;
+using FleetLink.Wpf.Helpers;
 
 namespace FleetLink.Wpf.Pages;
 
@@ -58,7 +59,6 @@ public partial class DriversPage : UserControl
         PrimaryButton.Visibility = _canEdit ? Visibility.Visible : Visibility.Collapsed;
         EditButton.Visibility = _canEdit ? Visibility.Visible : Visibility.Collapsed;
         StateButton.Visibility = _canEdit ? Visibility.Visible : Visibility.Collapsed;
-        DeleteButton.Visibility = _canEdit ? Visibility.Visible : Visibility.Collapsed;
 
         try
         {
@@ -102,13 +102,34 @@ public partial class DriversPage : UserControl
     private void UpdateActionButtons()
     {
         var sel = Grid.SelectedItem as DriverListItem;
+        ExportButton.IsEnabled = Grid.ItemsSource is IReadOnlyList<DriverListItem>;
         EditButton.IsEnabled = _canEdit && sel is not null;
         StateButton.IsEnabled = _canEdit && sel is not null;
-        DeleteButton.IsEnabled = _canEdit && sel is not null;
         if (sel is not null)
         {
             StateButton.Content = sel.StatusCode == (int)DriverStatus.Inactive ? "Activate" : "Deactivate";
         }
+    }
+
+    private void ExportButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (Grid.ItemsSource is not IReadOnlyList<DriverListItem> rows) return;
+
+        var report = new ReportResult(
+            "Driver list",
+            ["Full Name", "Branch", "License No", "License Expiry", "Contact No", "Status"],
+            rows.Select(driver => (IReadOnlyList<string>)[
+                driver.FullName,
+                driver.BranchName,
+                driver.LicenseNo,
+                driver.LicenseExpiry.ToString("yyyy-MM-dd"),
+                driver.ContactNo ?? string.Empty,
+                driver.StatusName
+            ]).ToList());
+
+        var branchLabel = (BranchFilter.SelectedItem as BranchFilterOption)?.DisplayName
+            ?? (Session.IsHeadOffice ? "All branches" : "Assigned branch");
+        ReportPdfExporter.ExportWithDialog(Window.GetWindow(this)!, report, branchLabel, "All dates");
     }
 
     private async void PrimaryButton_Click(object sender, RoutedEventArgs e)
@@ -175,20 +196,6 @@ public partial class DriversPage : UserControl
                 await RefreshAsync();
             }, Busy, "Driver Action Error");
         }
-    }
-
-    private async void DeleteButton_Click(object sender, RoutedEventArgs e)
-    {
-        if (!_canEdit || Grid.SelectedItem is not DriverListItem sel) return;
-        var owner = Window.GetWindow(this)!;
-        if (MessageDialog.Confirm(owner, $"Delete driver {sel.FullName}?", "Confirm Delete") != MessageBoxResult.Yes) return;
-
-        await ServiceCallHelper.RunAsync(owner, async () =>
-        {
-            var msg = await _service.DeleteAsync(sel.DriverId);
-            ToastService.Success(msg ?? "Deleted.");
-            await RefreshAsync();
-        }, Busy, "Delete Error");
     }
 
     private void Grid_SelectionChanged(object sender, SelectionChangedEventArgs e)

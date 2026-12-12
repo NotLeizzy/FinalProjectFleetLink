@@ -10,6 +10,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="FleetLink.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
     <PackageReference Include="PDFsharp" Version="6.1.1" />
   </ItemGroup>
 
@@ -23,6 +27,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <UseWPF>true</UseWPF>
+    <UserSecretsId>FleetLink-7D4F2E1A-8B3C-4E91-A2D5-9F4C6E1B8A03</UserSecretsId>
   </PropertyGroup>
 
 </Project>

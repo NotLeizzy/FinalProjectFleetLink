@@ -246,41 +246,6 @@ public sealed class VehicleService
             "activate the vehicle");
     }
 
-    /// <summary>Soft-delete: sets to Inactive instead of removing rows.</summary>
-    public async Task<string?> DeleteAsync(int vehicleId)
-    {
-        EnsureCanEdit();
-        ValidateIdentifier(vehicleId, "vehicle");
-        await using var db = DbContextFactory.Create();
-        var vehicle = await db.Vehicles.SingleOrDefaultAsync(v => v.VehicleId == vehicleId)
-            ?? throw new InvalidOperationException("The selected vehicle was not found.");
-        EnsureBranchScope(vehicle.BranchId);
-
-        var blocking = await GetBlockingReason(db, vehicleId, vehicle.Status);
-        if (blocking is not null)
-            throw new InvalidOperationException($"Vehicle cannot be deleted or retired: {blocking}");
-
-        bool hasRecords = await db.Trips.AnyAsync(t => t.VehicleId == vehicleId)
-            || await db.VehicleAssignments.AnyAsync(a => a.VehicleId == vehicleId)
-            || await db.Maintenances.AnyAsync(m => m.VehicleId == vehicleId)
-            || await db.FuelLogs.AnyAsync(f => f.VehicleId == vehicleId);
-
-        if (hasRecords)
-        {
-            vehicle.Status = (int)VehicleStatus.Inactive;
-            await ServiceErrors.ExecuteDatabaseAsync(
-                () => db.SaveChangesAsync(),
-                "retire the vehicle");
-            return "This vehicle has related records and cannot be permanently deleted. It has been set to Inactive instead.";
-        }
-
-        db.Vehicles.Remove(vehicle);
-        await ServiceErrors.ExecuteDatabaseAsync(
-            () => db.SaveChangesAsync(),
-            "delete the vehicle");
-        return null;
-    }
-
     // ── Helpers ─────────────────────────────────────────────────────────
 
     private static async Task<string?> GetBlockingReason(FleetLinkDbContext db, int vehicleId, int status)

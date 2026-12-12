@@ -33,6 +33,8 @@ public partial class FuelLog : ISyncableEntity
 
     public byte SyncStatus { get; set; }
 
+    public byte[] RowVer { get; set; } = [];
+
     public virtual UserAccount RecordedByUser { get; set; } = null!;
 
     public virtual Trip? Trip { get; set; }

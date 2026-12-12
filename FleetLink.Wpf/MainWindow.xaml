@@ -89,7 +89,7 @@
                        SnapsToDevicePixels="True" />
                 <TextBlock Margin="12,0,0,0" VerticalAlignment="Center" Text="FLEETLINK" Foreground="White" FontSize="19" FontWeight="Bold" />
             </StackPanel>
-            <Border DockPanel.Dock="Bottom" Background="#20FFFFFF" CornerRadius="12" Padding="12" Margin="0,14,0,0">
+            <Border DockPanel.Dock="Bottom" Background="#20FFFFFF" CornerRadius="12" Padding="12" Margin="0,10,0,0">
                 <StackPanel>
                     <Grid>
                         <Ellipse Width="34" Height="34" Fill="{StaticResource AccentOrangeBrush}" HorizontalAlignment="Left" />
@@ -132,6 +132,70 @@
                                     </Trigger>
                                     <Trigger Property="IsKeyboardFocused" Value="True">
                                         <Setter TargetName="SignOutBorder" Property="BorderBrush" Value="#F5A623" />
+                                    </Trigger>
+                                </ControlTemplate.Triggers>
+                            </ControlTemplate>
+                        </Button.Template>
+                    </Button>
+                </StackPanel>
+            </Border>
+            <Border DockPanel.Dock="Bottom" Background="#18FFFFFF" CornerRadius="12" Padding="10,9" Margin="0,12,0,0">
+                <StackPanel>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Border x:Name="SyncStatusPill" CornerRadius="10" Padding="8,3" Background="#28FFFFFF" HorizontalAlignment="Left" VerticalAlignment="Center">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <Ellipse x:Name="SyncStatusDot" Width="8" Height="8" Fill="#94A3B8" Margin="0,0,6,0" VerticalAlignment="Center" />
+                                <TextBlock x:Name="SyncStatusLabel" Text="Offline" Foreground="White" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Border>
+                        <TextBlock x:Name="SyncConflictText" Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center" Foreground="#BFD3E2" FontSize="11.5" FontWeight="SemiBold" Text="0 conflicts" />
+                    </Grid>
+                    <TextBlock x:Name="SyncLastSyncedText" Margin="2,6,0,8" Text="Last synced: Never" Foreground="#BFD3E2" FontSize="11.5" TextWrapping="Wrap" />
+                    <Button x:Name="SyncNowButton" HorizontalAlignment="Stretch" Height="32" Padding="8,0" Foreground="White" BorderThickness="1.5" BorderBrush="Transparent" Cursor="Hand" FocusVisualStyle="{x:Null}" Click="SyncNowButton_Click" ToolTip="Sync local changes with cloud database" AutomationProperties.Name="Sync now">
+                        <Button.Template>
+                            <ControlTemplate TargetType="Button">
+                                <Border x:Name="SyncBtnBorder" CornerRadius="8" Padding="{TemplateBinding Padding}" BorderThickness="{TemplateBinding BorderThickness}">
+                                    <Border.Background>
+                                        <SolidColorBrush x:Name="SyncBtnBg" Color="#20FFFFFF" />
+                                    </Border.Background>
+                                    <Border.BorderBrush>
+                                        <SolidColorBrush x:Name="SyncBtnFocusBorder" Color="Transparent" />
+                                    </Border.BorderBrush>
+                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                        <TextBlock Text="&#xE895;" FontFamily="{StaticResource FluentIconsFont}" FontSize="13" Margin="0,0,7,0" VerticalAlignment="Center" />
+                                        <TextBlock x:Name="SyncNowButtonLabel" Text="Sync now" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </Border>
+                                <ControlTemplate.Triggers>
+                                    <Trigger Property="IsMouseOver" Value="True">
+                                        <Trigger.EnterActions>
+                                            <BeginStoryboard>
+                                                <Storyboard>
+                                                    <ColorAnimation Storyboard.TargetName="SyncBtnBg" Storyboard.TargetProperty="Color" To="#34FFFFFF" Duration="0:0:0.13" />
+                                                </Storyboard>
+                                            </BeginStoryboard>
+                                        </Trigger.EnterActions>
+                                        <Trigger.ExitActions>
+                                            <BeginStoryboard>
+                                                <Storyboard>
+                                                    <ColorAnimation Storyboard.TargetName="SyncBtnBg" Storyboard.TargetProperty="Color" To="#20FFFFFF" Duration="0:0:0.13" />
+                                                </Storyboard>
+                                            </BeginStoryboard>
+                                        </Trigger.ExitActions>
+                                    </Trigger>
+                                    <Trigger Property="IsPressed" Value="True">
+                                        <Setter TargetName="SyncBtnBorder" Property="Background" Value="#45FFFFFF" />
+                                    </Trigger>
+                                    <Trigger Property="IsEnabled" Value="False">
+                                        <Setter TargetName="SyncBtnBorder" Property="Opacity" Value="0.5" />
+                                        <Setter TargetName="SyncNowButtonLabel" Property="Text" Value="Syncing..." />
+                                    </Trigger>
+                                    <Trigger Property="IsKeyboardFocused" Value="True">
+                                        <Setter TargetName="SyncBtnBorder" Property="BorderBrush" Value="#F5A623" />
                                     </Trigger>
                                 </ControlTemplate.Triggers>
                             </ControlTemplate>

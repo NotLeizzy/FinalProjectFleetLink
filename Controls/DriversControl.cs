@@ -17,7 +17,6 @@ public sealed class DriversControl : UserControl
     private readonly Button addButton = new();
     private readonly Button editButton = new();
     private readonly Button stateButton = new();
-    private readonly Button deleteButton = new();
     private readonly Label scopeLabel = new();
     private bool canEdit;
 
@@ -99,8 +98,7 @@ public sealed class DriversControl : UserControl
         addButton.Tag = "primary";
         editButton.Text = $"{Icons.Edit} Edit";
         stateButton.Text = "Deactivate";
-        deleteButton.Text = $"{Icons.Delete} Delete";
-        foreach (var btn in new[] { addButton, editButton, stateButton, deleteButton })
+        foreach (var btn in new[] { addButton, editButton, stateButton })
         {
             btn.Width = 108;
             btn.Height = 34;
@@ -109,11 +107,10 @@ public sealed class DriversControl : UserControl
         addButton.Click += AddButton_Click;
         editButton.Click += EditButton_Click;
         stateButton.Click += StateButton_Click;
-        deleteButton.Click += DeleteButton_Click;
 
         toolbarPanel.Controls.AddRange([
             searchBox, statusCombo, branchCombo, showInactiveCheckBox,
-            editButton, stateButton, deleteButton, addButton
+            editButton, stateButton, addButton
         ]);
 
         // Grid
@@ -184,7 +181,6 @@ public sealed class DriversControl : UserControl
         addButton.Visible = canEdit;
         editButton.Visible = canEdit;
         stateButton.Visible = canEdit;
-        deleteButton.Visible = canEdit;
 
         await LoadBranchComboAsync();
         await RefreshAsync();
@@ -255,7 +251,6 @@ public sealed class DriversControl : UserControl
         var sel = GetSelectedDriver();
         editButton.Enabled = canEdit && sel is not null;
         stateButton.Enabled = canEdit && sel is not null;
-        deleteButton.Enabled = canEdit && sel is not null;
         if (sel is not null)
         {
             stateButton.Text = sel.StatusCode == (int)DriverStatus.Inactive
@@ -305,23 +300,6 @@ public sealed class DriversControl : UserControl
         catch (Exception ex)
         {
             Ui.Error("Status change failed.\n" + ExceptionHelper.ToFriendlyMessage(ex), "Driver Action Error");
-        }
-    }
-
-    private async void DeleteButton_Click(object? sender, EventArgs e)
-    {
-        var sel = GetSelectedDriver();
-        if (!canEdit || sel is null) return;
-        if (Ui.Confirm($"Delete driver {sel.FullName}?", "Confirm Delete") != DialogResult.Yes) return;
-        try
-        {
-            var msg = await driverService.DeleteAsync(sel.DriverId);
-            if (msg is not null) Ui.Info(msg, "Driver Deleted");
-            await RefreshAsync();
-        }
-        catch (Exception ex)
-        {
-            Ui.Error("Delete failed.\n" + ExceptionHelper.ToFriendlyMessage(ex), "Delete Error");
         }
     }
 

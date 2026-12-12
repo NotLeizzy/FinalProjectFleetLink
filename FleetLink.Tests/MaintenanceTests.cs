@@ -243,21 +243,27 @@ public sealed class MaintenanceTests(TestDatabaseFixture fixture) : IAsyncLifeti
     [Fact]
     [Trait("TestId", "F16")]
     [Trait("TestId", "F17")]
-    public async Task F16_And_F17_FleetManagerCanScheduleEditCancelButCannotStartOrRecord()
+    public async Task F16_And_F17_FleetManagerIsViewOnlyAndCannotModifyMaintenance()
     {
-        await SessionHelper.LoginAsAsync(Role.FleetManager);
+        await SessionHelper.LoginAsAsync(Role.MaintenanceOfficer);
         var tomorrow = DateOnly.FromDateTime(DateTime.Now).AddDays(1);
         var id = await ScheduleAsync(fixture.Dav1001Id, tomorrow, 11000);
 
-        var edit = await maintenanceService.EditAsync(id, new MaintenanceRequest(
-            fixture.Dav1001Id, MaintenanceType.Inspection, tomorrow.AddDays(1), 11500, "Updated"));
-        Assert.True(edit.Success, edit.ErrorMessage);
+        await SessionHelper.LoginAsAsync(Role.FleetManager);
+        var list = await maintenanceService.GetMaintenanceAsync(null, null, null, fixture.Br1Id, null, null, false, true);
+        Assert.Contains(list, m => m.MaintenanceId == id);
+        Assert.NotNull(await maintenanceService.GetVehicleHistoryAsync(fixture.Dav1001Id));
 
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+            maintenanceService.ScheduleAsync(new MaintenanceRequest(
+                fixture.Dav1001Id, MaintenanceType.Preventive, tomorrow.AddDays(2), 11500, null)));
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+            maintenanceService.EditAsync(id, new MaintenanceRequest(
+                fixture.Dav1001Id, MaintenanceType.Inspection, tomorrow.AddDays(1), 11500, "Updated")));
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+            maintenanceService.CancelAsync(id, "Rescheduled"));
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() => workService.StartWorkAsync(id));
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
             workService.RecordServiceAsync(id, new ServiceRecordRequest(tomorrow, 10000, null, null)));
-
-        var cancel = await maintenanceService.CancelAsync(id, "Rescheduled");
-        Assert.True(cancel.Success, cancel.ErrorMessage);
     }
 }

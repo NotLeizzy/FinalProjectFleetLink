@@ -33,6 +33,8 @@ public partial class Shipment : ISyncableEntity
 
     public byte SyncStatus { get; set; }
 
+    public byte[] RowVer { get; set; } = [];
+
     public virtual Branch Branch { get; set; } = null!;
 
     public virtual ICollection<Trip> Trips { get; set; } = new List<Trip>();

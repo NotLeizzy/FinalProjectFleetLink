@@ -39,10 +39,10 @@
                     </ItemsControl.ItemsPanel>
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
-                            <controls:StatCard Width="220"
-                                               MinHeight="104"
-                                               Margin="0,0,12,12"
-                                               Cursor="Hand"
+                            <controls:StatCard Width="200"
+                                               MinHeight="100"
+                                               Margin="0,0,10,10"
+                                               Cursor="{Binding CardCursor}"
                                                Icon="{Binding Icon}"
                                                Value="{Binding Value}"
                                                Label="{Binding Label}"
@@ -58,12 +58,39 @@
                     </DockPanel>
                 </Border>
 
-                <Border x:Name="ListCard" Style="{StaticResource CardStyle}" Margin="0,0,0,12">
+                <Grid x:Name="ListsGrid" Margin="0,0,0,14">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+
+                    <Border x:Name="PrimaryListCard" Grid.Column="0" Style="{StaticResource CardStyle}" Margin="0,0,8,0">
+                        <StackPanel>
+                            <TextBlock x:Name="PrimaryListTitle" FontSize="16" FontWeight="SemiBold" Foreground="{StaticResource NavyBrush}" Margin="0,0,0,12" />
+                            <Grid MinHeight="200" MaxHeight="280">
+                                <DataGrid x:Name="PrimaryListGrid" IsReadOnly="True" SelectionMode="Single" />
+                                <controls:EmptyState x:Name="PrimaryListEmpty" Title="No records to show" Message="There are no items requiring attention." Visibility="Collapsed" />
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+
+                    <Border x:Name="SecondaryListCard" Grid.Column="1" Style="{StaticResource CardStyle}" Margin="8,0,0,0">
+                        <StackPanel>
+                            <TextBlock x:Name="SecondaryListTitle" FontSize="16" FontWeight="SemiBold" Foreground="{StaticResource NavyBrush}" Margin="0,0,0,12" />
+                            <Grid MinHeight="200" MaxHeight="280">
+                                <DataGrid x:Name="SecondaryListGrid" IsReadOnly="True" SelectionMode="Single" />
+                                <controls:EmptyState x:Name="SecondaryListEmpty" Title="No records to show" Message="There are no items to display." Visibility="Collapsed" />
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+                </Grid>
+
+                <Border x:Name="ChartCard" Style="{StaticResource CardStyle}" Margin="0,0,0,12" Visibility="Collapsed">
                     <StackPanel>
-                        <TextBlock x:Name="ListTitle" FontSize="16" FontWeight="SemiBold" Foreground="{StaticResource NavyBrush}" Margin="0,0,0,12" />
-                        <Grid MinHeight="220" MaxHeight="320">
-                            <DataGrid x:Name="ListGrid" IsReadOnly="True" SelectionMode="Single" />
-                            <controls:EmptyState x:Name="ListEmpty" Title="No records to show" Message="There are no items requiring attention." Visibility="Collapsed" />
+                        <TextBlock x:Name="ChartTitle" FontSize="16" FontWeight="SemiBold" Foreground="{StaticResource NavyBrush}" Margin="0,0,0,12" />
+                        <Grid Height="230">
+                            <Canvas x:Name="CostChart" Margin="20,14,20,36" SizeChanged="CostChart_SizeChanged" />
+                            <TextBlock x:Name="NoChartDataText" Text="No cost data yet" Visibility="Collapsed" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{StaticResource MutedBrush}" FontStyle="Italic" />
                         </Grid>
                     </StackPanel>
                 </Border>

@@ -48,7 +48,7 @@ public sealed class PermissionTests(TestDatabaseFixture fixture) : IAsyncLifetim
         Assert.Equal(AccessLevel.Full, Permissions.GetAccessLevel(r, Module.Assignments));
         Assert.Equal(AccessLevel.Full, Permissions.GetAccessLevel(r, Module.Reports));
         Assert.Equal(AccessLevel.ReadOnly, Permissions.GetAccessLevel(r, Module.FuelMonitor));
-        Assert.Equal(AccessLevel.ScheduleOnly, Permissions.GetAccessLevel(r, Module.Maintenance));
+        Assert.Equal(AccessLevel.ReadOnly, Permissions.GetAccessLevel(r, Module.Maintenance));
         Assert.Equal(AccessLevel.None, Permissions.GetAccessLevel(r, Module.Users));
         Assert.Equal(AccessLevel.None, Permissions.GetAccessLevel(r, Module.Branches));
         Assert.Equal(AccessLevel.None, Permissions.GetAccessLevel(r, Module.Shipments));
@@ -82,7 +82,7 @@ public sealed class PermissionTests(TestDatabaseFixture fixture) : IAsyncLifetim
         var r = Role.MaintenanceOfficer;
         Assert.Equal(AccessLevel.Full, Permissions.GetAccessLevel(r, Module.Dashboard));
         Assert.Equal(AccessLevel.Full, Permissions.GetAccessLevel(r, Module.Maintenance));
-        Assert.Equal(AccessLevel.Full, Permissions.GetAccessLevel(r, Module.Reports));
+        Assert.Equal(AccessLevel.None, Permissions.GetAccessLevel(r, Module.Reports));
         Assert.Equal(AccessLevel.None, Permissions.GetAccessLevel(r, Module.Users));
         Assert.Equal(AccessLevel.None, Permissions.GetAccessLevel(r, Module.Branches));
         Assert.Equal(AccessLevel.None, Permissions.GetAccessLevel(r, Module.Vehicles));
@@ -169,11 +169,11 @@ public sealed class PermissionTests(TestDatabaseFixture fixture) : IAsyncLifetim
         ("TripStatusService.CompleteAsync", [Role.Dispatcher],
             _ => new TripStatusService().CompleteAsync(1, 50m)),
 
-        ("MaintenanceService.ScheduleAsync", [Role.MaintenanceOfficer, Role.FleetManager],
+        ("MaintenanceService.ScheduleAsync", [Role.MaintenanceOfficer],
             f => new MaintenanceService().ScheduleAsync(new MaintenanceRequest(f.Dav1001Id, MaintenanceType.Preventive, DateOnly.FromDateTime(DateTime.Now).AddDays(1), null, null))),
-        ("MaintenanceService.EditAsync", [Role.MaintenanceOfficer, Role.FleetManager],
+        ("MaintenanceService.EditAsync", [Role.MaintenanceOfficer],
             f => new MaintenanceService().EditAsync(1, new MaintenanceRequest(f.Dav1001Id, MaintenanceType.Preventive, DateOnly.FromDateTime(DateTime.Now).AddDays(1), null, null))),
-        ("MaintenanceService.CancelAsync", [Role.MaintenanceOfficer, Role.FleetManager],
+        ("MaintenanceService.CancelAsync", [Role.MaintenanceOfficer],
             _ => new MaintenanceService().CancelAsync(1, "Reason")),
 
         ("MaintenanceWorkService.StartWorkAsync", [Role.MaintenanceOfficer],

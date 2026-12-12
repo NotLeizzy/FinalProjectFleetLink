@@ -1,5 +1,3 @@
-using System.Diagnostics;
-using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
@@ -8,7 +6,6 @@ using FinalProjectFleetLink.Models;
 using FinalProjectFleetLink.Services;
 using FleetLink.Wpf.Controls;
 using FleetLink.Wpf.Helpers;
-using Microsoft.Win32;
 
 namespace FleetLink.Wpf.Pages;
 
@@ -105,39 +102,32 @@ public partial class ReportsPage : UserControl
 
     private static List<ReportOption> BuildReportOptions()
     {
-        var role = Session.CurrentUser?.Role;
-        var options = new List<ReportOption>();
-        if (role != Role.FuelFinanceClerk)
-        {
-            options.AddRange(
-            [
-                new(ReportType.VehicleList, "Vehicle list"),
-                new(ReportType.DriverList, "Driver list"),
-                new(ReportType.TripsSummary, "Trips summary"),
-                new(ReportType.MaintenanceHistory, "Maintenance history"),
-                new(ReportType.MaintenanceCostPerVehicle, "Maintenance cost per vehicle"),
-                new(ReportType.OverdueUpcomingMaintenance, "Overdue and upcoming maintenance"),
-                new(ReportType.VehiclesWithoutRecentMaintenance, "Vehicles without maintenance in 6 months"),
-                new(ReportType.UserAccounts, "User accounts"),
-                new(ReportType.CurrentAssignments, "Current assignments"),
-                new(ReportType.AssignmentHistory, "Assignment history"),
-                new(ReportType.ExpiringDocuments, "Expiring documents")
-            ]);
-        }
+        var user = Session.CurrentUser;
+        if (user is null) return [];
 
-        if (role is Role.FuelFinanceClerk or Role.FleetManager)
+        var allOptions = new List<ReportOption>
         {
-            options.Add(new(ReportType.FuelUsage, "Fuel log list"));
-            options.Add(new(ReportType.FuelConsumptionSummary, "Fuel cost summary per vehicle"));
-            if (Session.IsHeadOffice)
-            {
-                options.Add(new(ReportType.MonthlyFuelCostPerBranch, "Monthly fuel cost per branch"));
-            }
-            options.Add(new(ReportType.AbnormalFuelReport, "Abnormal fuel report"));
-            options.Add(new(ReportType.FuelCostPerTrip, "Fuel cost per trip"));
-        }
+            new(ReportType.VehicleList, "Vehicle list"),
+            new(ReportType.DriverList, "Driver list"),
+            new(ReportType.TripsSummary, "Trips summary"),
+            new(ReportType.MaintenanceHistory, "Maintenance history"),
+            new(ReportType.MaintenanceCostPerVehicle, "Maintenance cost per vehicle"),
+            new(ReportType.OverdueUpcomingMaintenance, "Overdue and upcoming maintenance"),
+            new(ReportType.VehiclesWithoutRecentMaintenance, "Vehicles without maintenance in 6 months"),
+            new(ReportType.UserAccounts, "User accounts"),
+            new(ReportType.CurrentAssignments, "Current assignments"),
+            new(ReportType.AssignmentHistory, "Assignment history"),
+            new(ReportType.ExpiringDocuments, "Expiring documents"),
+            new(ReportType.FuelUsage, "Fuel log list"),
+            new(ReportType.FuelConsumptionSummary, "Fuel cost summary per vehicle"),
+            new(ReportType.MonthlyFuelCostPerBranch, "Monthly fuel cost per branch"),
+            new(ReportType.AbnormalFuelReport, "Abnormal fuel report"),
+            new(ReportType.FuelCostPerTrip, "Fuel cost per trip")
+        };
 
-        return options;
+        return allOptions
+            .Where(option => ReportsService.IsReportAllowed(user.Role, option.Type, user.IsHeadOffice))
+            .ToList();
     }
 
     private async Task LoadVehicleOptionsAsync()
@@ -299,48 +289,7 @@ public partial class ReportsPage : UserControl
     private void ExportButton_Click(object sender, RoutedEventArgs e)
     {
         if (_currentReport is null) return;
-        var owner = Window.GetWindow(this)!;
-        var now = DateTime.Now;
-
-        var dialog = new SaveFileDialog
-        {
-            Filter = "PDF files (*.pdf)|*.pdf|All files (*.*)|*.*",
-            DefaultExt = "pdf",
-            AddExtension = true,
-            FileName = ReportPdfExporter.BuildDefaultFileName(_currentReport.Title, now)
-        };
-        if (dialog.ShowDialog(owner) != true) return;
-
-        try
-        {
-            var user = Session.CurrentUser;
-            var metadata = new ReportPdfMetadata(
-                _currentBranchLabel,
-                _currentDateRangeLabel,
-                user?.FullName ?? "Unknown User",
-                user is not null ? GetRoleDisplayName(user.Role) : "User",
-                now);
-
-            ReportPdfExporter.Export(_currentReport, metadata, dialog.FileName);
-
-            var savedPath = dialog.FileName;
-            ToastService.Success("Report saved", "Open", () => OpenSavedPdf(savedPath));
-        }
-        catch (IOException ex)
-        {
-            ExceptionHelper.Log(ex, "Report PDF Export");
-            ToastService.Error("Could not save the PDF. If the file is open in another program, close it and try again.");
-        }
-        catch (UnauthorizedAccessException ex)
-        {
-            ExceptionHelper.Log(ex, "Report PDF Export");
-            ToastService.Error("Could not save the PDF because the selected folder cannot be written to.");
-        }
-        catch (Exception ex)
-        {
-            ExceptionHelper.Log(ex, "Report PDF Export");
-            ToastService.Error("The PDF report could not be saved: " + ExceptionHelper.ToFriendlyMessage(ex));
-        }
+        ReportPdfExporter.ExportWithDialog(Window.GetWindow(this)!, _currentReport, _currentBranchLabel, _currentDateRangeLabel);
     }
 
     private string FormatDateRangeLabel(bool usesDateRange, bool usesExpiryWindow)
@@ -366,27 +315,4 @@ public partial class ReportsPage : UserControl
             _ => "All dates"
         };
     }
-
-    private static void OpenSavedPdf(string filePath)
-    {
-        try
-        {
-            Process.Start(new ProcessStartInfo(filePath) { UseShellExecute = true });
-        }
-        catch (Exception ex)
-        {
-            ExceptionHelper.Log(ex, "Open Report PDF");
-            ToastService.Error("The PDF was saved, but could not be opened automatically.");
-        }
-    }
-
-    private static string GetRoleDisplayName(Role role) => role switch
-    {
-        Role.Administrator => "Administrator",
-        Role.FleetManager => "Fleet Manager",
-        Role.Dispatcher => "Dispatcher",
-        Role.MaintenanceOfficer => "Maintenance Officer",
-        Role.FuelFinanceClerk => "Fuel/Finance Clerk",
-        _ => role.ToString()
-    };
 }

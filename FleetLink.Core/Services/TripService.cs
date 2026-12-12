@@ -136,6 +136,7 @@ public sealed class TripService
     {
         EnsureDispatcherAccess();
         ValidateRequest(request);
+        ValidateBranch(request.OriginBranchId);
         await using var db = DbContextFactory.Create();
         await EnsureActiveBranchAsync(db, request.OriginBranchId);
         var validation = await ValidateResourcesAsync(db, request, null);
@@ -169,6 +170,7 @@ public sealed class TripService
         EnsureDispatcherAccess();
         ValidateIdentifier(tripId, "trip");
         ValidateRequest(request);
+        ValidateBranch(request.OriginBranchId);
         await using var db = DbContextFactory.Create();
         await EnsureActiveBranchAsync(db, request.OriginBranchId);
         var trip = await db.Trips

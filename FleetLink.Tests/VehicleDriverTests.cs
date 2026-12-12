@@ -109,10 +109,7 @@ public sealed class VehicleDriverTests(TestDatabaseFixture fixture) : IAsyncLife
         var active = await vehicleService.GetVehiclesAsync(search: "TST-1234");
         Assert.Equal((int)VehicleStatus.Available, Assert.Single(active).StatusCode);
 
-        // Hard delete clean vehicle succeeds with null message
-        Assert.Null(await vehicleService.DeleteAsync(id));
-
-        // Soft delete vehicle with history (fuel log) sets Inactive and returns message
+        // Vehicle with history (fuel log) deactivates to Inactive
         await using (var db = DbContextFactory.Create())
         {
             db.FuelLogs.Add(new FuelLog
@@ -129,9 +126,9 @@ public sealed class VehicleDriverTests(TestDatabaseFixture fixture) : IAsyncLife
             await db.SaveChangesAsync();
         }
 
-        var softMsg = await vehicleService.DeleteAsync(fixture.Dav1001Id);
-        Assert.NotNull(softMsg);
-        Assert.Contains("Inactive", softMsg, StringComparison.OrdinalIgnoreCase);
+        Assert.Null(await vehicleService.DeactivateAsync(fixture.Dav1001Id));
+        var deactivatedVehicle = await vehicleService.GetVehiclesAsync(search: "DAV 1001", includeInactive: true);
+        Assert.Equal((int)VehicleStatus.Inactive, Assert.Single(deactivatedVehicle).StatusCode);
     }
 
     [Fact]
@@ -167,16 +164,17 @@ public sealed class VehicleDriverTests(TestDatabaseFixture fixture) : IAsyncLife
         Assert.Equal((int)DriverStatus.Inactive, Assert.Single(inactive).StatusCode);
 
         await driverService.ActivateAsync(id);
-        Assert.Null(await driverService.DeleteAsync(id));
+        var activeDriver = await driverService.GetDriversAsync(search: "LIC-8888");
+        Assert.Equal((int)DriverStatus.Active, Assert.Single(activeDriver).StatusCode);
 
-        // Soft delete driver with assignment history
+        // Driver with assignment history can still deactivate when not on an unfinished trip
         var assignSvc = new AssignmentService();
         Assert.True((await assignSvc.AssignAsync(
             new AssignmentRequest(fixture.Dav1001Id, fixture.DriverOneId, DateOnly.FromDateTime(DateTime.Now)), false)).Success);
 
-        var softMsg = await driverService.DeleteAsync(fixture.DriverOneId);
-        Assert.NotNull(softMsg);
-        Assert.Contains("Inactive", softMsg, StringComparison.OrdinalIgnoreCase);
+        Assert.Null(await driverService.DeactivateAsync(fixture.DriverOneId));
+        var deactivatedDriver = await driverService.GetDriversAsync(search: "D01-11-111111", includeInactive: true);
+        Assert.Equal((int)DriverStatus.Inactive, Assert.Single(deactivatedDriver).StatusCode);
     }
 
     [Fact]

@@ -42,7 +42,7 @@
                             <controls:StatCard Width="220"
                                                MinHeight="104"
                                                Margin="0,0,12,12"
-                                               Cursor="Hand"
+                                               Cursor="{Binding CardCursor}"
                                                Icon="{Binding Icon}"
                                                Value="{Binding Value}"
                                                Label="{Binding Label}"
@@ -84,6 +84,16 @@
                         </StackPanel>
                     </Border>
                 </Grid>
+
+                <Border x:Name="AbnormalFuelCard" Style="{StaticResource CardStyle}" Margin="0,0,0,12">
+                    <StackPanel>
+                        <TextBlock Text="Recent abnormal fuel logs" FontSize="16" FontWeight="SemiBold" Foreground="{StaticResource NavyBrush}" Margin="0,0,0,12" />
+                        <Grid MinHeight="180" MaxHeight="260">
+                            <DataGrid x:Name="AbnormalFuelGrid" IsReadOnly="True" SelectionMode="Single" />
+                            <controls:EmptyState x:Name="AbnormalFuelEmpty" Title="No abnormal fuel logs" Message="No abnormal fuel logs recorded in the last 30 days." Visibility="Collapsed" />
+                        </Grid>
+                    </StackPanel>
+                </Border>
             </StackPanel>
         </ScrollViewer>
         <controls:BusyOverlay x:Name="Busy" />

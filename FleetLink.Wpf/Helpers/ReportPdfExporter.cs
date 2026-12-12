@@ -1,7 +1,12 @@
+using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Windows;
+using FinalProjectFleetLink.Helpers;
+using FinalProjectFleetLink.Models;
 using FinalProjectFleetLink.Services;
+using FleetLink.Wpf.Controls;
+using Microsoft.Win32;
 using PdfSharp;
 using PdfSharp.Drawing;
 using PdfSharp.Fonts;
@@ -444,6 +449,79 @@ public static class ReportPdfExporter
 
         return totals;
     }
+
+    public static void ExportWithDialog(Window owner, ReportResult report, string branchLabel, string dateRangeLabel)
+    {
+        ArgumentNullException.ThrowIfNull(owner);
+        ArgumentNullException.ThrowIfNull(report);
+
+        var now = DateTime.Now;
+        var dialog = new SaveFileDialog
+        {
+            Filter = "PDF files (*.pdf)|*.pdf|All files (*.*)|*.*",
+            DefaultExt = "pdf",
+            AddExtension = true,
+            FileName = BuildDefaultFileName(report.Title, now)
+        };
+        if (dialog.ShowDialog(owner) != true)
+        {
+            return;
+        }
+
+        try
+        {
+            var user = Session.CurrentUser;
+            var metadata = new ReportPdfMetadata(
+                branchLabel,
+                dateRangeLabel,
+                user?.FullName ?? "Unknown User",
+                user is not null ? GetRoleDisplayName(user.Role) : "User",
+                now);
+
+            Export(report, metadata, dialog.FileName);
+
+            var savedPath = dialog.FileName;
+            ToastService.Success("Report saved", "Open", () => OpenSavedPdf(savedPath));
+        }
+        catch (IOException ex)
+        {
+            ExceptionHelper.Log(ex, "Report PDF Export");
+            ToastService.Error("Could not save the PDF. If the file is open in another program, close it and try again.");
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            ExceptionHelper.Log(ex, "Report PDF Export");
+            ToastService.Error("Could not save the PDF because the selected folder cannot be written to.");
+        }
+        catch (Exception ex)
+        {
+            ExceptionHelper.Log(ex, "Report PDF Export");
+            ToastService.Error("The PDF report could not be saved: " + ExceptionHelper.ToFriendlyMessage(ex));
+        }
+    }
+
+    private static void OpenSavedPdf(string filePath)
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo(filePath) { UseShellExecute = true });
+        }
+        catch (Exception ex)
+        {
+            ExceptionHelper.Log(ex, "Open Report PDF");
+            ToastService.Error("The PDF was saved, but could not be opened automatically.");
+        }
+    }
+
+    private static string GetRoleDisplayName(Role role) => role switch
+    {
+        Role.Administrator => "Administrator",
+        Role.FleetManager => "Fleet Manager",
+        Role.Dispatcher => "Dispatcher",
+        Role.MaintenanceOfficer => "Maintenance Officer",
+        Role.FuelFinanceClerk => "Fuel/Finance Clerk",
+        _ => role.ToString()
+    };
 
     private sealed class SegoeUiFontResolver : IFontResolver
     {

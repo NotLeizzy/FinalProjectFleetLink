@@ -28,7 +28,7 @@ public static class ExceptionHelper
             }
         }
 
-        return ex.Message;
+        return SecretRedactor.Redact(ex.Message);
     }
 
     public static void Log(Exception? ex, string source)
@@ -49,10 +49,12 @@ public static class ExceptionHelper
             var userId = user?.UserId.ToString() ?? "anonymous";
             var role = user?.Role.ToString() ?? "none";
 
+            var safeMessage = SecretRedactor.Redact(ex.Message);
+            var safeDetails = SecretRedactor.Redact(ex.ToString());
             var entry =
                 $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] Source={source} UserId={userId} Role={role}{Environment.NewLine}" +
-                $"Message: {ex.Message}{Environment.NewLine}" +
-                $"StackTrace:{Environment.NewLine}{ex}{Environment.NewLine}" +
+                $"Message: {safeMessage}{Environment.NewLine}" +
+                $"StackTrace:{Environment.NewLine}{safeDetails}{Environment.NewLine}" +
                 new string('-', 60) + Environment.NewLine;
 
             File.AppendAllText(logFile, entry);

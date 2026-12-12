@@ -266,39 +266,32 @@ public sealed class ReportsControl : UserControl
 
     private static List<ReportOption> BuildReportOptions()
     {
-        var role = Session.CurrentUser?.Role;
-        var options = new List<ReportOption>();
-        if (role != Role.FuelFinanceClerk)
-        {
-            options.AddRange(
-            [
-                new(ReportType.VehicleList, "Vehicle list"),
-                new(ReportType.DriverList, "Driver list"),
-                new(ReportType.TripsSummary, "Trips summary"),
-                new(ReportType.MaintenanceHistory, "Maintenance history"),
-                new(ReportType.MaintenanceCostPerVehicle, "Maintenance cost per vehicle"),
-                new(ReportType.OverdueUpcomingMaintenance, "Overdue and upcoming maintenance"),
-                new(ReportType.VehiclesWithoutRecentMaintenance, "Vehicles without maintenance in 6 months"),
-                new(ReportType.UserAccounts, "User accounts"),
-                new(ReportType.CurrentAssignments, "Current assignments"),
-                new(ReportType.AssignmentHistory, "Assignment history"),
-                new(ReportType.ExpiringDocuments, "Expiring documents")
-            ]);
-        }
+        var user = Session.CurrentUser;
+        if (user is null) return [];
 
-        if (role is Role.FuelFinanceClerk or Role.FleetManager)
+        var allOptions = new List<ReportOption>
         {
-            options.Add(new(ReportType.FuelUsage, "Fuel log list"));
-            options.Add(new(ReportType.FuelConsumptionSummary, "Fuel cost summary per vehicle"));
-            if (Session.IsHeadOffice)
-            {
-                options.Add(new(ReportType.MonthlyFuelCostPerBranch, "Monthly fuel cost per branch"));
-            }
-            options.Add(new(ReportType.AbnormalFuelReport, "Abnormal fuel report"));
-            options.Add(new(ReportType.FuelCostPerTrip, "Fuel cost per trip"));
-        }
+            new(ReportType.VehicleList, "Vehicle list"),
+            new(ReportType.DriverList, "Driver list"),
+            new(ReportType.TripsSummary, "Trips summary"),
+            new(ReportType.MaintenanceHistory, "Maintenance history"),
+            new(ReportType.MaintenanceCostPerVehicle, "Maintenance cost per vehicle"),
+            new(ReportType.OverdueUpcomingMaintenance, "Overdue and upcoming maintenance"),
+            new(ReportType.VehiclesWithoutRecentMaintenance, "Vehicles without maintenance in 6 months"),
+            new(ReportType.UserAccounts, "User accounts"),
+            new(ReportType.CurrentAssignments, "Current assignments"),
+            new(ReportType.AssignmentHistory, "Assignment history"),
+            new(ReportType.ExpiringDocuments, "Expiring documents"),
+            new(ReportType.FuelUsage, "Fuel log list"),
+            new(ReportType.FuelConsumptionSummary, "Fuel cost summary per vehicle"),
+            new(ReportType.MonthlyFuelCostPerBranch, "Monthly fuel cost per branch"),
+            new(ReportType.AbnormalFuelReport, "Abnormal fuel report"),
+            new(ReportType.FuelCostPerTrip, "Fuel cost per trip")
+        };
 
-        return options;
+        return allOptions
+            .Where(option => ReportsService.IsReportAllowed(user.Role, option.Type, user.IsHeadOffice))
+            .ToList();
     }
 
     private async Task LoadVehicleOptionsAsync()

@@ -23,6 +23,8 @@ public partial class Dispatch : ISyncableEntity
 
     public byte SyncStatus { get; set; }
 
+    public byte[] RowVer { get; set; } = [];
+
     public virtual UserAccount DispatchedByUser { get; set; } = null!;
 
     public virtual Trip Trip { get; set; } = null!;

@@ -26,7 +26,7 @@ public static class Permissions
                 or Module.Reports
                 ? AccessLevel.Full
                 : module == Module.Maintenance
-                    ? AccessLevel.ScheduleOnly
+                    ? AccessLevel.ReadOnly
                     : module == Module.FuelMonitor
                         ? AccessLevel.ReadOnly
                         : AccessLevel.None,
@@ -36,7 +36,7 @@ public static class Permissions
                 or Module.Dispatch
                 ? AccessLevel.Full
                 : AccessLevel.None,
-            Role.MaintenanceOfficer => module is Module.Dashboard or Module.Maintenance or Module.Reports
+            Role.MaintenanceOfficer => module is Module.Dashboard or Module.Maintenance
                 ? AccessLevel.Full
                 : AccessLevel.None,
             Role.FuelFinanceClerk => module is Module.Dashboard or Module.Reports

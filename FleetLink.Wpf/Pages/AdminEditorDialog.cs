@@ -59,7 +59,29 @@ public sealed class AdminEditorDialog : DialogWindow
 
     private async Task LoadBranchesAsync()
     {
-        var branches = await new BranchService().GetActiveBranchesAsync(); _branch.ItemsSource = new[] { new BranchOption(null, "Head Office (all branches)") }.Concat(branches.Select(x => new BranchOption(x.BranchId, $"{x.BranchCode} - {x.BranchName}"))).ToList(); _branch.DisplayMemberPath = nameof(BranchOption.DisplayName); _branch.SelectedValuePath = nameof(BranchOption.BranchId); _branch.SelectedValue = _existingUser?.BranchId;
+        var branches = await new BranchService().GetActiveBranchesAsync();
+        var options = branches.Select(x => new BranchOption(x.BranchId, $"{x.BranchCode} - {x.BranchName}"));
+        if (Session.IsHeadOffice)
+        {
+            options = options.Prepend(new BranchOption(null, "Head Office (all branches)"));
+        }
+
+        _branch.ItemsSource = options.ToList();
+        _branch.DisplayMemberPath = nameof(BranchOption.DisplayName);
+        _branch.SelectedValuePath = nameof(BranchOption.BranchId);
+        if (_existingUser is not null)
+        {
+            _branch.SelectedValue = _existingUser.BranchId;
+        }
+        else if (!Session.IsHeadOffice && _branch.Items.Count > 0)
+        {
+            _branch.SelectedIndex = 0;
+            _branch.IsEnabled = false;
+        }
+        else
+        {
+            _branch.SelectedValue = null;
+        }
     }
 
     private async Task<bool> SaveUserAsync()

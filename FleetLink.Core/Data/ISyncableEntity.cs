@@ -11,4 +11,6 @@ public interface ISyncableEntity
     bool IsDeleted { get; set; }
 
     byte SyncStatus { get; set; }
+
+    byte[] RowVer { get; set; }
 }

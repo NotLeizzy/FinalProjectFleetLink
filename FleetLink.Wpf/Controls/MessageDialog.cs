@@ -1,4 +1,5 @@
 using System.Windows;
+using FinalProjectFleetLink.Helpers;
 
 namespace FleetLink.Wpf.Controls;
 
@@ -10,5 +11,6 @@ public static class MessageDialog
     public static MessageBoxResult Error(Window owner, string message, string title = "Error") => Show(owner, message, title, MessageBoxButton.OK, MessageBoxImage.Error);
     public static MessageBoxResult Confirm(Window owner, string message, string title = "Confirm") => Show(owner, message, title, MessageBoxButton.YesNo, MessageBoxImage.Question);
 
-    private static MessageBoxResult Show(Window owner, string message, string title, MessageBoxButton buttons, MessageBoxImage image) => MessageBox.Show(owner, message, title, buttons, image);
+    private static MessageBoxResult Show(Window owner, string message, string title, MessageBoxButton buttons, MessageBoxImage image) =>
+        MessageBox.Show(owner, SecretRedactor.Redact(message), title, buttons, image);
 }

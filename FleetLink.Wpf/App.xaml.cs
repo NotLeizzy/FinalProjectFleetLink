@@ -1,6 +1,7 @@
 ﻿using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using FleetLink.Wpf.Helpers;
 
 namespace FleetLink.Wpf;
 
@@ -10,6 +11,8 @@ namespace FleetLink.Wpf;
 public partial class App : Application
 {
     private static ImageSource? _sharedWindowIcon;
+
+    public static SyncCoordinator SyncCoordinator { get; } = new();
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -27,9 +30,17 @@ public partial class App : Application
                 }
             }));
 
+        SyncCoordinator.Start();
+
         var loginWindow = new LoginWindow();
         MainWindow = loginWindow;
         loginWindow.Show();
+    }
+
+    protected override void OnExit(ExitEventArgs e)
+    {
+        SyncCoordinator.Shutdown();
+        base.OnExit(e);
     }
 
     private static ImageSource GetSharedWindowIcon()

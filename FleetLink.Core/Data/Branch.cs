@@ -23,6 +23,8 @@ public partial class Branch : ISyncableEntity
 
     public byte SyncStatus { get; set; }
 
+    public byte[] RowVer { get; set; } = [];
+
     public virtual ICollection<Driver> Drivers { get; set; } = new List<Driver>();
 
     public virtual ICollection<Shipment> Shipments { get; set; } = new List<Shipment>();

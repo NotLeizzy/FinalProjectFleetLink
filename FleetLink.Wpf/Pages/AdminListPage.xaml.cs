@@ -13,6 +13,7 @@ public partial class AdminListPage : UserControl
     private readonly UserService _userService = new();
     private readonly BranchService _branchService = new();
     private readonly bool _users;
+    private readonly bool _canEdit;
     private IReadOnlyList<UserListItem> _userRows = [];
     private IReadOnlyList<BranchListItem> _branchRows = [];
 
@@ -21,10 +22,16 @@ public partial class AdminListPage : UserControl
     public AdminListPage(bool users)
     {
         _users = users;
+        _canEdit = users || Session.IsHeadOffice;
         InitializeComponent();
         Header.Title = users ? "Users and Roles" : "Branches";
-        Header.Subtitle = users ? "Manage user accounts, roles, and branch access" : "Manage operational branches and their status";
+        Header.Subtitle = users
+            ? "Manage user accounts, roles, and branch access"
+            : (_canEdit ? "Manage operational branches and their status" : "View your assigned branch (head office administrators manage branches)");
         PrimaryButton.Content = users ? "Add user" : "Add branch";
+        PrimaryButton.Visibility = _canEdit ? Visibility.Visible : Visibility.Collapsed;
+        EditButton.Visibility = _canEdit ? Visibility.Visible : Visibility.Collapsed;
+        StateButton.Visibility = _canEdit ? Visibility.Visible : Visibility.Collapsed;
         IncludeInactive.Visibility = Visibility.Visible;
         ResetPasswordButton.Visibility = users ? Visibility.Visible : Visibility.Collapsed;
         ConfigureGrid();
@@ -35,6 +42,7 @@ public partial class AdminListPage : UserControl
 
     private async void Grid_MouseDoubleClick(object sender, System.Windows.Input.MouseButtonEventArgs e)
     {
+        if (!_canEdit) return;
         if (_users && Grid.SelectedItem is UserListItem user)
         {
             ActionChanged?.Invoke("Edit user");
@@ -141,14 +149,15 @@ public partial class AdminListPage : UserControl
         else
         {
             var branch = Grid.SelectedItem as BranchListItem;
-            EditButton.IsEnabled = branch is not null;
-            StateButton.IsEnabled = branch is not null;
+            EditButton.IsEnabled = _canEdit && branch is not null;
+            StateButton.IsEnabled = _canEdit && branch is not null;
             if (branch is not null) StateButton.Content = branch.IsActive ? "Deactivate" : "Activate";
         }
     }
 
     private async void PrimaryButton_Click(object sender, RoutedEventArgs e)
     {
+        if (!_canEdit) return;
         ActionChanged?.Invoke(_users ? "Add user" : "Add branch");
         var dialog = _users ? new AdminEditorDialog(_userService) : new AdminEditorDialog(_branchService);
         dialog.Owner = Window.GetWindow(this);
@@ -161,6 +170,7 @@ public partial class AdminListPage : UserControl
 
     private async void EditButton_Click(object sender, RoutedEventArgs e)
     {
+        if (!_canEdit) return;
         if (_users && Grid.SelectedItem is UserListItem user)
         {
             ActionChanged?.Invoke("Edit user");
@@ -185,6 +195,7 @@ public partial class AdminListPage : UserControl
 
     private async void StateButton_Click(object sender, RoutedEventArgs e)
     {
+        if (!_canEdit) return;
         var owner = Window.GetWindow(this)!;
         if (_users && Grid.SelectedItem is UserListItem user)
         {

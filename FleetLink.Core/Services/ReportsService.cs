@@ -15,6 +15,34 @@ public sealed record ReportVehicleOption(int VehicleId, string PlateNo);
 
 public sealed class ReportsService
 {
+    public static bool IsReportAllowed(Role role, ReportType reportType, bool isHeadOffice) => role switch
+    {
+        Role.Administrator => reportType is ReportType.TripsSummary
+            or ReportType.MaintenanceHistory
+            or ReportType.CurrentAssignments,
+        Role.FleetManager => reportType is ReportType.VehicleList
+            or ReportType.DriverList
+            or ReportType.TripsSummary
+            or ReportType.MaintenanceHistory
+            or ReportType.MaintenanceCostPerVehicle
+            or ReportType.OverdueUpcomingMaintenance
+            or ReportType.VehiclesWithoutRecentMaintenance
+            or ReportType.CurrentAssignments
+            or ReportType.AssignmentHistory
+            or ReportType.ExpiringDocuments
+            or ReportType.FuelUsage
+            or ReportType.FuelConsumptionSummary
+            or ReportType.AbnormalFuelReport
+            or ReportType.FuelCostPerTrip
+            || (reportType == ReportType.MonthlyFuelCostPerBranch && isHeadOffice),
+        Role.FuelFinanceClerk => reportType is ReportType.FuelUsage
+            or ReportType.FuelConsumptionSummary
+            or ReportType.AbnormalFuelReport
+            or ReportType.FuelCostPerTrip
+            || (reportType == ReportType.MonthlyFuelCostPerBranch && isHeadOffice),
+        _ => false
+    };
+
     public async Task<IReadOnlyList<ReportVehicleOption>> GetVehicleOptionsAsync(int? branchId = null)
     {
         EnsureAccess();
@@ -48,6 +76,10 @@ public sealed class ReportsService
     {
         EnsureAccess();
         var user = Session.CurrentUser!;
+        if (!IsReportAllowed(user.Role, reportType, user.IsHeadOffice))
+        {
+            throw new UnauthorizedAccessException($"Your role does not have permission to view the {reportType} report.");
+        }
         if (!user.IsHeadOffice && branchId != user.BranchId)
         {
             throw new UnauthorizedAccessException("The selected branch is outside your access scope.");
@@ -116,7 +148,7 @@ public sealed class ReportsService
 
     private static async Task<ReportResult> GetAssignmentReportAsync(FleetLinkDbContext db, int? branchId, bool history, DateTime? startDate, DateTime? endDate)
     {
-        var query = db.VehicleAssignments.AsNoTracking().Where(item => !branchId.HasValue || item.Vehicle.BranchId == branchId.Value);
+        var query = db.VehicleAssignments.AsNoTracking().ForCurrentBranch().Where(item => !branchId.HasValue || item.Vehicle.BranchId == branchId.Value);
         query = history ? query.Where(item => item.EndDate != null) : query.Where(item => item.EndDate == null);
         if (startDate.HasValue) query = query.Where(item => item.StartDate >= DateOnly.FromDateTime(startDate.Value.Date));
         if (endDate.HasValue) query = query.Where(item => item.StartDate <= DateOnly.FromDateTime(endDate.Value.Date));
@@ -131,8 +163,8 @@ public sealed class ReportsService
     {
         var today = DateOnly.FromDateTime(DateTime.Today);
         var until = DateOnly.FromDateTime((endDate ?? DateTime.Today.AddDays(30)).Date);
-        var vehicles = await db.Vehicles.AsNoTracking().Where(item => (!branchId.HasValue || item.BranchId == branchId.Value) && item.RegistrationExpiry >= today && item.RegistrationExpiry <= until).Select(item => new { Type = "Registration", Name = item.PlateNo, Branch = item.Branch.BranchName, item.RegistrationExpiry }).ToListAsync();
-        var drivers = await db.Drivers.AsNoTracking().Where(item => (!branchId.HasValue || item.BranchId == branchId.Value) && item.LicenseExpiry >= today && item.LicenseExpiry <= until).Select(item => new { Type = "License", Name = item.FullName, Branch = item.Branch.BranchName, Expiry = item.LicenseExpiry }).ToListAsync();
+        var vehicles = await db.Vehicles.AsNoTracking().ForCurrentBranch().Where(item => (!branchId.HasValue || item.BranchId == branchId.Value) && item.RegistrationExpiry >= today && item.RegistrationExpiry <= until).Select(item => new { Type = "Registration", Name = item.PlateNo, Branch = item.Branch.BranchName, item.RegistrationExpiry }).ToListAsync();
+        var drivers = await db.Drivers.AsNoTracking().ForCurrentBranch().Where(item => (!branchId.HasValue || item.BranchId == branchId.Value) && item.LicenseExpiry >= today && item.LicenseExpiry <= until).Select(item => new { Type = "License", Name = item.FullName, Branch = item.Branch.BranchName, Expiry = item.LicenseExpiry }).ToListAsync();
         var rows = vehicles.Select(item => (Type: item.Type, item.Name, item.Branch, Expiry: item.RegistrationExpiry)).Concat(drivers.Select(item => (item.Type, item.Name, item.Branch, item.Expiry))).OrderBy(item => item.Expiry).ToList();
         return new ReportResult("Expiring documents", ["Document", "Vehicle/Driver", "Branch", "Expiry Date"], rows.Select(item => (IReadOnlyList<string>)[item.Type, item.Name, item.Branch, item.Expiry.ToString("yyyy-MM-dd")]).ToList());
     }
@@ -373,7 +405,7 @@ public sealed class ReportsService
 
     private static async Task<ReportResult> GetVehicleReportAsync(FleetLinkDbContext db, int? branchId)
     {
-        var query = db.Vehicles.AsNoTracking().AsQueryable();
+        var query = db.Vehicles.AsNoTracking().ForCurrentBranch().AsQueryable();
         if (branchId.HasValue)
         {
             query = query.Where(vehicle => vehicle.BranchId == branchId.Value);
@@ -411,7 +443,7 @@ public sealed class ReportsService
 
     private static async Task<ReportResult> GetDriverReportAsync(FleetLinkDbContext db, int? branchId)
     {
-        var query = db.Drivers.AsNoTracking().AsQueryable();
+        var query = db.Drivers.AsNoTracking().ForCurrentBranch().AsQueryable();
         if (branchId.HasValue)
         {
             query = query.Where(driver => driver.BranchId == branchId.Value);
@@ -449,7 +481,7 @@ public sealed class ReportsService
         DateTime? startDate,
         DateTime? endDate)
     {
-        var query = db.Trips.AsNoTracking().AsQueryable();
+        var query = db.Trips.AsNoTracking().ForCurrentBranch().AsQueryable();
         if (branchId.HasValue)
         {
             query = query.Where(trip =>
@@ -612,7 +644,12 @@ public sealed class ReportsService
     private static async Task<ReportResult> GetUserReportAsync(FleetLinkDbContext db, int? branchId)
     {
         var query = db.UserAccounts.AsNoTracking().AsQueryable();
-        if (branchId.HasValue)
+        if (!Session.IsHeadOffice)
+        {
+            var scopedBranchId = Session.CurrentUser!.BranchId;
+            query = query.Where(user => user.BranchId == scopedBranchId);
+        }
+        else if (branchId.HasValue)
         {
             query = query.Where(user => user.BranchId == branchId.Value);
         }

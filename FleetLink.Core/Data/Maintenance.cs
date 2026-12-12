@@ -35,6 +35,8 @@ public partial class Maintenance : ISyncableEntity
 
     public byte SyncStatus { get; set; }
 
+    public byte[] RowVer { get; set; } = [];
+
     public virtual UserAccount ScheduledByUser { get; set; } = null!;
 
     public virtual Vehicle Vehicle { get; set; } = null!;

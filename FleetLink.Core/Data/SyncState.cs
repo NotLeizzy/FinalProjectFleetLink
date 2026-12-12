@@ -9,4 +9,6 @@ public partial class SyncState
     public DateTime? LastPullUtc { get; set; }
 
     public DateTime? LastPushUtc { get; set; }
+
+    public byte[]? LastPullRowVer { get; set; }
 }

@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using FinalProjectFleetLink.Models;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata;
 
 namespace FinalProjectFleetLink.Data;
 
@@ -363,6 +364,9 @@ public partial class FleetLinkDbContext : DbContext
             entity.Property(e => e.StateId).ValueGeneratedNever();
             entity.Property(e => e.LastPullUtc).HasColumnType("datetime2(3)");
             entity.Property(e => e.LastPushUtc).HasColumnType("datetime2(3)");
+            entity.Property(e => e.LastPullRowVer)
+                .HasColumnType("binary(8)")
+                .HasMaxLength(8);
         });
 
         ConfigureSyncableEntity<Branch>(modelBuilder, "Branch");
@@ -392,6 +396,12 @@ public partial class FleetLinkDbContext : DbContext
                 .HasDefaultValueSql("sysutcdatetime()");
             entity.Property(e => e.IsDeleted).HasDefaultValue(false);
             entity.Property(e => e.SyncStatus).HasDefaultValue((byte)Models.SyncStatus.Synced);
+            var rowVerProp = entity.Property(e => e.RowVer)
+                .HasColumnType("rowversion")
+                .IsRowVersion()
+                .ValueGeneratedOnAddOrUpdate();
+            rowVerProp.Metadata.SetBeforeSaveBehavior(PropertySaveBehavior.Ignore);
+            rowVerProp.Metadata.SetAfterSaveBehavior(PropertySaveBehavior.Ignore);
             entity.HasQueryFilter(e => !e.IsDeleted);
         });
     }
