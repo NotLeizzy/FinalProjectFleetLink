@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace FinalProjectFleetLink.Data;
 
-public partial class Trip
+public partial class Trip : ISyncableEntity
 {
     public int TripId { get; set; }
 
@@ -32,6 +32,14 @@ public partial class Trip
     public int Status { get; set; }
 
     public int CreatedByUserId { get; set; }
+
+    public Guid SyncId { get; set; }
+
+    public DateTime LastModified { get; set; }
+
+    public bool IsDeleted { get; set; }
+
+    public byte SyncStatus { get; set; }
 
     public virtual UserAccount CreatedByUser { get; set; } = null!;
 

@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace FinalProjectFleetLink.Data;
 
-public partial class Vehicle
+public partial class Vehicle : ISyncableEntity
 {
     public int VehicleId { get; set; }
 
@@ -24,6 +24,14 @@ public partial class Vehicle
     public int CurrentOdometer { get; set; }
 
     public int Status { get; set; }
+
+    public Guid SyncId { get; set; }
+
+    public DateTime LastModified { get; set; }
+
+    public bool IsDeleted { get; set; }
+
+    public byte SyncStatus { get; set; }
 
     public virtual Branch Branch { get; set; } = null!;
 

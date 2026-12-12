@@ -98,3 +98,41 @@ public enum AccessLevel
     ScheduleOnly,
     Full
 }
+
+public enum SyncStatus : byte
+{
+    Synced = 0,
+    Pending = 1,
+    Failed = 2
+}
+
+public enum SyncOperation : byte
+{
+    PushInsert = 1,
+    PushUpdate = 2,
+    PushDelete = 3,
+    PullInsert = 4,
+    PullUpdate = 5,
+    PullDelete = 6
+}
+
+public enum SyncLogStatus : byte
+{
+    Pending = 0,
+    Succeeded = 1,
+    Failed = 2,
+    Conflict = 3
+}
+
+public enum SyncConflictStatus : byte
+{
+    Open = 0,
+    Resolved = 1
+}
+
+public enum SyncConflictResolution : byte
+{
+    CloudWon = 1,
+    LocalWon = 2,
+    Manual = 3
+}

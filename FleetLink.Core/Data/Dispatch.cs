@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace FinalProjectFleetLink.Data;
 
-public partial class Dispatch
+public partial class Dispatch : ISyncableEntity
 {
     public int DispatchId { get; set; }
 
@@ -14,6 +14,14 @@ public partial class Dispatch
     public DateTime DispatchedAt { get; set; }
 
     public string? CheckSummary { get; set; }
+
+    public Guid SyncId { get; set; }
+
+    public DateTime LastModified { get; set; }
+
+    public bool IsDeleted { get; set; }
+
+    public byte SyncStatus { get; set; }
 
     public virtual UserAccount DispatchedByUser { get; set; } = null!;
 

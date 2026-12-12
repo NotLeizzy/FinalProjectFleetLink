@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace FinalProjectFleetLink.Data;
 
-public partial class Maintenance
+public partial class Maintenance : ISyncableEntity
 {
     public int MaintenanceId { get; set; }
 
@@ -26,6 +26,14 @@ public partial class Maintenance
     public string? Notes { get; set; }
 
     public int ScheduledByUserId { get; set; }
+
+    public Guid SyncId { get; set; }
+
+    public DateTime LastModified { get; set; }
+
+    public bool IsDeleted { get; set; }
+
+    public byte SyncStatus { get; set; }
 
     public virtual UserAccount ScheduledByUser { get; set; } = null!;
 

@@ -8,32 +8,41 @@ namespace FinalProjectFleetLink.Services;
 
 public sealed class ReferenceNumberGenerator
 {
-    private static readonly Regex ReferencePattern = new(
+    private static readonly Regex LegacyReferencePattern = new(
         "^SH-(?<date>\\d{8})-(?<counter>\\d{4})$",
         RegexOptions.Compiled | RegexOptions.CultureInvariant);
 
-    public async Task<string> GenerateAsync(DateTime? now = null)
+    private static readonly Regex DeviceReferencePattern = new(
+        "^SH-(?<date>\\d{8})-(?<device>[A-Z0-9]{4,8})-(?<counter>\\d{4})$",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant);
+
+    public async Task<string> GenerateAsync(DateTime? now = null, string? deviceTag = null)
     {
         var current = now ?? DateTime.Now;
         await using var db = DbContextFactory.Create();
-        return await GenerateAsync(db, current);
+        return await GenerateAsync(db, current, deviceTag);
     }
 
-    public async Task<string> GenerateAsync(FleetLinkDbContext db, DateTime now)
+    public Task<string> GenerateAsync(FleetLinkDbContext db, DateTime now)
+        => GenerateAsync(db, now, null);
+
+    public async Task<string> GenerateAsync(FleetLinkDbContext db, DateTime now, string? deviceTag)
     {
         ArgumentNullException.ThrowIfNull(db);
         var dateText = now.ToString("yyyyMMdd", CultureInfo.InvariantCulture);
-        var prefix = $"SH-{dateText}-";
+        var tag = NormalizeDeviceTag(deviceTag ?? DeviceIdentity.GetDeviceTag());
+        var prefix = $"SH-{dateText}-{tag}-";
         var existingReferences = await db.Shipments
+            .IgnoreQueryFilters()
             .AsNoTracking()
             .Where(shipment => shipment.ReferenceNo.StartsWith(prefix))
             .Select(shipment => shipment.ReferenceNo)
             .ToListAsync();
         var highestCounter = existingReferences
-            .Select(reference => ParseCounter(reference, dateText))
+            .Select(reference => ParseCounter(reference, dateText, tag))
             .DefaultIfEmpty()
             .Max();
-        return Format(dateText, highestCounter + 1);
+        return Format(dateText, tag, highestCounter + 1);
     }
 
     public async Task<bool> IsUniqueAsync(string referenceNo, int? excludedShipmentId = null)
@@ -44,15 +53,22 @@ public sealed class ReferenceNumberGenerator
         }
 
         await using var db = DbContextFactory.Create();
-        return !await db.Shipments.AnyAsync(shipment =>
-            shipment.ReferenceNo == referenceNo.Trim()
-            && (!excludedShipmentId.HasValue || shipment.ShipmentId != excludedShipmentId.Value));
+        return !await db.Shipments
+            .IgnoreQueryFilters()
+            .AnyAsync(shipment =>
+                shipment.ReferenceNo == referenceNo.Trim()
+                && (!excludedShipmentId.HasValue || shipment.ShipmentId != excludedShipmentId.Value));
     }
 
     public static bool IsValidFormat(string referenceNo)
     {
-        return !string.IsNullOrWhiteSpace(referenceNo)
-            && ReferencePattern.IsMatch(referenceNo.Trim());
+        if (string.IsNullOrWhiteSpace(referenceNo))
+        {
+            return false;
+        }
+
+        var normalized = referenceNo.Trim().ToUpperInvariant();
+        return DeviceReferencePattern.IsMatch(normalized) || LegacyReferencePattern.IsMatch(normalized);
     }
 
     public static string Normalize(string referenceNo)
@@ -60,15 +76,32 @@ public sealed class ReferenceNumberGenerator
         var normalized = referenceNo.Trim().ToUpperInvariant();
         if (!IsValidFormat(normalized))
         {
-            throw new ArgumentException("Reference number must use the format SH-yyyyMMdd-0001.");
+            throw new ArgumentException("Reference number must use the format SH-yyyyMMdd-XXXXXX-0001 or SH-yyyyMMdd-0001.");
         }
         return normalized;
     }
 
-    private static int ParseCounter(string reference, string dateText)
+    private static string NormalizeDeviceTag(string rawTag)
     {
-        var match = ReferencePattern.Match(reference);
-        if (!match.Success || match.Groups["date"].Value != dateText)
+        var cleaned = new string((rawTag ?? string.Empty)
+            .Trim()
+            .ToUpperInvariant()
+            .Where(char.IsLetterOrDigit)
+            .Take(8)
+            .ToArray());
+        if (cleaned.Length < 4)
+        {
+            throw new ArgumentException("Device tag must contain at least 4 alphanumeric characters.", nameof(rawTag));
+        }
+        return cleaned;
+    }
+
+    private static int ParseCounter(string reference, string dateText, string deviceTag)
+    {
+        var match = DeviceReferencePattern.Match(reference);
+        if (!match.Success
+            || match.Groups["date"].Value != dateText
+            || !string.Equals(match.Groups["device"].Value, deviceTag, StringComparison.OrdinalIgnoreCase))
         {
             return 0;
         }
@@ -77,12 +110,12 @@ public sealed class ReferenceNumberGenerator
             : 0;
     }
 
-    private static string Format(string dateText, int counter)
+    private static string Format(string dateText, string deviceTag, int counter)
     {
         if (counter > 9999)
         {
             throw new InvalidOperationException("The daily shipment reference counter is exhausted.");
         }
-        return $"SH-{dateText}-{counter:0000}";
+        return $"SH-{dateText}-{deviceTag}-{counter:0000}";
     }
 }

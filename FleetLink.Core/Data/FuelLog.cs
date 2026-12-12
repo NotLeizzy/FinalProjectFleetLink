@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace FinalProjectFleetLink.Data;
 
-public partial class FuelLog
+public partial class FuelLog : ISyncableEntity
 {
     public int FuelLogId { get; set; }
 
@@ -24,6 +24,14 @@ public partial class FuelLog
     public bool IsAbnormal { get; set; }
 
     public int RecordedByUserId { get; set; }
+
+    public Guid SyncId { get; set; }
+
+    public DateTime LastModified { get; set; }
+
+    public bool IsDeleted { get; set; }
+
+    public byte SyncStatus { get; set; }
 
     public virtual UserAccount RecordedByUser { get; set; } = null!;
 

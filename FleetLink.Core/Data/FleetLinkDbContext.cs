@@ -24,13 +24,86 @@ public partial class FleetLinkDbContext : DbContext
 
     public virtual DbSet<Shipment> Shipments { get; set; }
 
+    public virtual DbSet<SyncConflict> SyncConflicts { get; set; }
+
+    public virtual DbSet<SyncLog> SyncLogs { get; set; }
+
+    public virtual DbSet<SyncState> SyncStates { get; set; }
+
     public virtual DbSet<Trip> Trips { get; set; }
+
+    public virtual DbSet<TripShipment> TripShipments { get; set; }
 
     public virtual DbSet<UserAccount> UserAccounts { get; set; }
 
     public virtual DbSet<Vehicle> Vehicles { get; set; }
 
     public virtual DbSet<VehicleAssignment> VehicleAssignments { get; set; }
+
+    /// <summary>
+    /// Disables automatic SyncId/LastModified/SyncStatus stamping and soft-delete conversion during sync operations.
+    /// Must be enabled on both local and cloud contexts when the sync engine applies replicated rows so LastModified is preserved verbatim.
+    /// </summary>
+    public bool SuppressSyncTracking { get; set; }
+
+    public override int SaveChanges(bool acceptAllChangesOnSuccess)
+    {
+        ApplySyncMetadata();
+        return base.SaveChanges(acceptAllChangesOnSuccess);
+    }
+
+    public override Task<int> SaveChangesAsync(
+        bool acceptAllChangesOnSuccess,
+        CancellationToken cancellationToken = default)
+    {
+        ApplySyncMetadata();
+        return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+    }
+
+    internal void ApplySyncMetadata()
+    {
+        if (SuppressSyncTracking)
+        {
+            return;
+        }
+
+        ChangeTracker.DetectChanges();
+        var utcNow = TruncateToMilliseconds(DateTime.UtcNow);
+
+        foreach (var entry in ChangeTracker.Entries<ISyncableEntity>())
+        {
+            switch (entry.State)
+            {
+                case EntityState.Added:
+                    if (entry.Entity.SyncId == Guid.Empty)
+                    {
+                        entry.Entity.SyncId = Guid.NewGuid();
+                    }
+                    entry.Entity.LastModified = utcNow;
+                    entry.Entity.IsDeleted = false;
+                    entry.Entity.SyncStatus = (byte)Models.SyncStatus.Pending;
+                    break;
+
+                case EntityState.Modified:
+                    entry.Entity.LastModified = utcNow;
+                    entry.Entity.SyncStatus = (byte)Models.SyncStatus.Pending;
+                    break;
+
+                case EntityState.Deleted:
+                    entry.State = EntityState.Unchanged;
+                    entry.Entity.IsDeleted = true;
+                    entry.Entity.LastModified = utcNow;
+                    entry.Entity.SyncStatus = (byte)Models.SyncStatus.Pending;
+                    break;
+            }
+        }
+    }
+
+    private static DateTime TruncateToMilliseconds(DateTime utcTime)
+    {
+        var ticks = utcTime.Ticks - (utcTime.Ticks % TimeSpan.TicksPerMillisecond);
+        return new DateTime(ticks, DateTimeKind.Utc);
+    }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -179,19 +252,18 @@ public partial class FleetLinkDbContext : DbContext
                 .HasConstraintName("FK_Trip_Vehicle");
 
             entity.HasMany(d => d.Shipments).WithMany(p => p.Trips)
-                .UsingEntity<Dictionary<string, object>>(
-                    "TripShipment",
-                    r => r.HasOne<Shipment>().WithMany()
-                        .HasForeignKey("ShipmentId")
+                .UsingEntity<TripShipment>(
+                    r => r.HasOne(ts => ts.Shipment).WithMany()
+                        .HasForeignKey(ts => ts.ShipmentId)
                         .OnDelete(DeleteBehavior.ClientSetNull)
                         .HasConstraintName("FK_TripShipment_Shipment"),
-                    l => l.HasOne<Trip>().WithMany()
-                        .HasForeignKey("TripId")
+                    l => l.HasOne(ts => ts.Trip).WithMany()
+                        .HasForeignKey(ts => ts.TripId)
                         .OnDelete(DeleteBehavior.ClientSetNull)
                         .HasConstraintName("FK_TripShipment_Trip"),
                     j =>
                     {
-                        j.HasKey("TripId", "ShipmentId");
+                        j.HasKey(ts => new { ts.TripId, ts.ShipmentId });
                         j.ToTable("TripShipment");
                     });
         });
@@ -250,7 +322,78 @@ public partial class FleetLinkDbContext : DbContext
                 .HasConstraintName("FK_VehicleAssignment_Vehicle");
         });
 
+        modelBuilder.Entity<SyncConflict>(entity =>
+        {
+            entity.HasKey(e => e.ConflictId);
+
+            entity.ToTable("SyncConflict");
+
+            entity.Property(e => e.ConflictType).HasMaxLength(80);
+            entity.Property(e => e.CreatedAtUtc)
+                .HasColumnType("datetime2(3)")
+                .HasDefaultValueSql("sysutcdatetime()");
+            entity.Property(e => e.Note).HasMaxLength(1000);
+            entity.Property(e => e.ResolvedAtUtc).HasColumnType("datetime2(3)");
+            entity.Property(e => e.Status).HasDefaultValue((byte)Models.SyncConflictStatus.Open);
+            entity.Property(e => e.TableName).HasMaxLength(100);
+        });
+
+        modelBuilder.Entity<SyncLog>(entity =>
+        {
+            entity.HasKey(e => e.SyncLogId);
+
+            entity.ToTable("SyncLog");
+
+            entity.Property(e => e.BaseLastModified).HasColumnType("datetime2(3)");
+            entity.Property(e => e.CreatedAtUtc)
+                .HasColumnType("datetime2(3)")
+                .HasDefaultValueSql("sysutcdatetime()");
+            entity.Property(e => e.ErrorMessage).HasMaxLength(1000);
+            entity.Property(e => e.Status).HasDefaultValue((byte)Models.SyncLogStatus.Pending);
+            entity.Property(e => e.SyncedAtUtc).HasColumnType("datetime2(3)");
+            entity.Property(e => e.TableName).HasMaxLength(100);
+        });
+
+        modelBuilder.Entity<SyncState>(entity =>
+        {
+            entity.HasKey(e => e.StateId);
+
+            entity.ToTable("SyncState");
+
+            entity.Property(e => e.StateId).ValueGeneratedNever();
+            entity.Property(e => e.LastPullUtc).HasColumnType("datetime2(3)");
+            entity.Property(e => e.LastPushUtc).HasColumnType("datetime2(3)");
+        });
+
+        ConfigureSyncableEntity<Branch>(modelBuilder, "Branch");
+        ConfigureSyncableEntity<Dispatch>(modelBuilder, "Dispatch");
+        ConfigureSyncableEntity<Driver>(modelBuilder, "Driver");
+        ConfigureSyncableEntity<FuelLog>(modelBuilder, "FuelLog");
+        ConfigureSyncableEntity<Maintenance>(modelBuilder, "Maintenance");
+        ConfigureSyncableEntity<Shipment>(modelBuilder, "Shipment");
+        ConfigureSyncableEntity<Trip>(modelBuilder, "Trip");
+        ConfigureSyncableEntity<TripShipment>(modelBuilder, "TripShipment");
+        ConfigureSyncableEntity<UserAccount>(modelBuilder, "UserAccount");
+        ConfigureSyncableEntity<Vehicle>(modelBuilder, "Vehicle");
+        ConfigureSyncableEntity<VehicleAssignment>(modelBuilder, "VehicleAssignment");
+
         OnModelCreatingPartial(modelBuilder);
+    }
+
+    private static void ConfigureSyncableEntity<TEntity>(ModelBuilder modelBuilder, string tableName)
+        where TEntity : class, ISyncableEntity
+    {
+        modelBuilder.Entity<TEntity>(entity =>
+        {
+            entity.HasIndex(e => e.SyncId, $"UX_{tableName}_SyncId").IsUnique();
+            entity.Property(e => e.SyncId).HasDefaultValueSql("newid()");
+            entity.Property(e => e.LastModified)
+                .HasColumnType("datetime2(3)")
+                .HasDefaultValueSql("sysutcdatetime()");
+            entity.Property(e => e.IsDeleted).HasDefaultValue(false);
+            entity.Property(e => e.SyncStatus).HasDefaultValue((byte)Models.SyncStatus.Synced);
+            entity.HasQueryFilter(e => !e.IsDeleted);
+        });
     }
 
     partial void OnModelCreatingPartial(ModelBuilder modelBuilder);

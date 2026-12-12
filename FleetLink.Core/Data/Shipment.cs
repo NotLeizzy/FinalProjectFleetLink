@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace FinalProjectFleetLink.Data;
 
-public partial class Shipment
+public partial class Shipment : ISyncableEntity
 {
     public int ShipmentId { get; set; }
 
@@ -24,6 +24,14 @@ public partial class Shipment
     public int Status { get; set; }
 
     public DateTime CreatedAt { get; set; }
+
+    public Guid SyncId { get; set; }
+
+    public DateTime LastModified { get; set; }
+
+    public bool IsDeleted { get; set; }
+
+    public byte SyncStatus { get; set; }
 
     public virtual Branch Branch { get; set; } = null!;
 

@@ -1,6 +1,7 @@
 <Window x:Class="FleetLink.Wpf.Controls.DialogWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Style="{StaticResource AppWindowStyle}"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False" ResizeMode="NoResize" SizeToContent="WidthAndHeight"
         Background="{StaticResource PageBackgroundBrush}" KeyDown="DialogWindow_KeyDown">
     <Border Style="{StaticResource CardStyle}" Width="440" Padding="24">

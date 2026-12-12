@@ -284,9 +284,11 @@ public sealed class BranchService
         string branchCode,
         int? excludedBranchId)
     {
-        return await db.Branches.AnyAsync(branch =>
-            branch.BranchCode.ToUpper() == branchCode
-            && (!excludedBranchId.HasValue || branch.BranchId != excludedBranchId.Value));
+        return await db.Branches
+            .IgnoreQueryFilters()
+            .AnyAsync(branch =>
+                branch.BranchCode.ToUpper() == branchCode
+                && (!excludedBranchId.HasValue || branch.BranchId != excludedBranchId.Value));
     }
 
     private static void EnsureAdministrator()

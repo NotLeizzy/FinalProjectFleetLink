@@ -1,5 +1,6 @@
 using FinalProjectFleetLink.Data;
 using FinalProjectFleetLink.Models;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 
 namespace FinalProjectFleetLink.Helpers;
@@ -12,13 +13,15 @@ public static class DatabaseSeeder
     public static async Task SeedAsync(CancellationToken cancellationToken = default)
     {
         var connection = new DbConnections();
+        EnsureLocalSeedingAllowed(connection.ConnectionString);
+
         var options = new DbContextOptionsBuilder<FleetLinkDbContext>()
             .UseSqlServer(connection.ConnectionString)
             .Options;
 
         await using var db = new FleetLinkDbContext(options);
 
-        if (!await db.Branches.AnyAsync(cancellationToken))
+        if (!await db.Branches.IgnoreQueryFilters().AnyAsync(cancellationToken))
         {
             db.Branches.Add(new Branch
             {
@@ -28,7 +31,7 @@ public static class DatabaseSeeder
             });
         }
 
-        if (!await db.UserAccounts.AnyAsync(cancellationToken))
+        if (!await db.UserAccounts.IgnoreQueryFilters().AnyAsync(cancellationToken))
         {
             db.UserAccounts.Add(new UserAccount
             {
@@ -43,5 +46,24 @@ public static class DatabaseSeeder
         }
 
         await db.SaveChangesAsync(cancellationToken);
+    }
+
+    internal static void EnsureLocalSeedingAllowed(string connectionString)
+    {
+        if (string.IsNullOrWhiteSpace(connectionString))
+        {
+            throw new InvalidOperationException("Connection string is empty.");
+        }
+
+        var builder = new SqlConnectionStringBuilder(connectionString);
+        var dbName = builder.InitialCatalog?.Trim() ?? string.Empty;
+        var server = builder.DataSource?.Trim() ?? string.Empty;
+
+        if (string.Equals(dbName, "db81959", StringComparison.OrdinalIgnoreCase)
+            || server.Contains("databaseasp.net", StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvalidOperationException(
+                "SAFETY ABORT: DatabaseSeeder must never seed the default administrator into the cloud database (db81959).");
+        }
     }
 }

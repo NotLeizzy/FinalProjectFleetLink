@@ -22,10 +22,10 @@
     <None Include=".github\upgrades\scenarios\sdk-style-conversion\tasks\08-wpf-role-dashboards\progress-details.md" />
     <None Include=".github\upgrades\scenarios\sdk-style-conversion\tasks\09-wpf-administrator-users-branches\progress-details.md" />
     <None Include="FuelEfficiencyTests\FuelEfficiencyTests.csproj" />
-    <EmbeddedResource Include="Design\logo.png">
+    <EmbeddedResource Include="Design\FleetLink_logo_transparent.png">
       <LogicalName>FleetLink.Logo.png</LogicalName>
     </EmbeddedResource>
-    <Content Include="Design\logo.png">
+    <Content Include="Design\FleetLink_logo_transparent.png">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
   </ItemGroup>

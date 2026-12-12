@@ -9,6 +9,11 @@
     <controls:FriendlyNumberConverter x:Key="FriendlyNumberConverter" />
     <controls:FriendlyCurrencyConverter x:Key="FriendlyCurrencyConverter" />
 
+    <Style x:Key="AppWindowStyle" TargetType="{x:Type Window}">
+        <Setter Property="Icon" Value="pack://application:,,,/FleetLink;component/Assets/FleetLink.ico" />
+        <Setter Property="UseLayoutRounding" Value="True" />
+    </Style>
+
     <Style TargetType="{x:Type Control}">
         <Setter Property="FontFamily" Value="{StaticResource AppFont}" />
         <Setter Property="FontSize" Value="14" />

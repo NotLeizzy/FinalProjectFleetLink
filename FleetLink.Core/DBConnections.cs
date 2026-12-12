@@ -8,11 +8,11 @@ namespace FinalProjectFleetLink
         public string ConnectionString { get; } =
             Environment.GetEnvironmentVariable("FLEETLINK_TEST_CONNECTION") is { Length: > 0 } testConnection
                 ? testConnection
-                : @"Data Source=LAPTOP-L61316P6\MSSQLSERVER03;
-              Initial Catalog=FleetLinkDB;
-              Integrated Security=True;
-              Encrypt=True;
-              TrustServerCertificate=True;";
+                : @"Data Source=(localdb)\MSSQLLocalDB;
+                    Initial Catalog=FleetLinkDB;
+                    Integrated Security=True;
+                    Encrypt=True;
+                    TrustServerCertificate=True;";
 
         public SqlConnection GetConnection()
         {

@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace FinalProjectFleetLink.Data;
 
-public partial class UserAccount
+public partial class UserAccount : ISyncableEntity
 {
     public int UserId { get; set; }
 
@@ -20,6 +20,14 @@ public partial class UserAccount
     public bool IsActive { get; set; }
 
     public DateTime CreatedAt { get; set; }
+
+    public Guid SyncId { get; set; }
+
+    public DateTime LastModified { get; set; }
+
+    public bool IsDeleted { get; set; }
+
+    public byte SyncStatus { get; set; }
 
     public virtual Branch? Branch { get; set; }
 

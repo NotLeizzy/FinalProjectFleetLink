@@ -221,7 +221,8 @@ namespace FinalProjectFleetLink.UI
                 var assembly = Assembly.GetExecutingAssembly();
                 foreach (var name in assembly.GetManifestResourceNames())
                 {
-                    if (name.EndsWith("logo.png", StringComparison.OrdinalIgnoreCase))
+                    if (name.Equals("FleetLink.Logo.png", StringComparison.OrdinalIgnoreCase)
+                        || name.EndsWith("FleetLink_logo_transparent.png", StringComparison.OrdinalIgnoreCase))
                     {
                         using var stream = assembly.GetManifestResourceStream(name);
                         if (stream != null)
@@ -235,10 +236,10 @@ namespace FinalProjectFleetLink.UI
                 // 2. Try file system paths
                 string[] searchPaths = new[]
                 {
-                    Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Design", "logo.png"),
-                    Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "logo.png"),
-                    Path.Combine(Directory.GetCurrentDirectory(), "Design", "logo.png"),
-                    "Design/logo.png"
+                    Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Design", "FleetLink_logo_transparent.png"),
+                    Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "FleetLink_logo_transparent.png"),
+                    Path.Combine(Directory.GetCurrentDirectory(), "Design", "FleetLink_logo_transparent.png"),
+                    "Design/FleetLink_logo_transparent.png"
                 };
 
                 foreach (var p in searchPaths)
@@ -268,51 +269,21 @@ namespace FinalProjectFleetLink.UI
             g.PixelOffsetMode = PixelOffsetMode.HighQuality;
             g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
 
-            int shadowOffset = 2;
-            var shadowBounds = new Rectangle(1, shadowOffset + 1, Width - 3, Height - shadowOffset - 2);
-            if (shadowBounds.Width > 0 && shadowBounds.Height > 0)
-            {
-                using var shadowPath = CreateRoundedRectangle(shadowBounds, _borderRadius);
-                using var shadowBrush = new SolidBrush(Color.FromArgb(20, 0, 0, 0));
-                g.FillPath(shadowBrush, shadowPath);
-            }
-
-            var tileRect = new Rectangle(0, 0, Width - 1, Height - shadowOffset - 1);
+            var tileRect = new Rectangle(0, 0, Width, Height);
             if (tileRect.Width <= 0 || tileRect.Height <= 0) return;
 
-            using (var path = CreateRoundedRectangle(tileRect, _borderRadius))
-            {
-                using (var brush = new SolidBrush(_tileColor))
-                {
-                    g.FillPath(brush, path);
-                }
-
-                using (var subtleBorderPen = new Pen(Color.FromArgb(18, 0, 0, 0), 1f))
-                {
-                    g.DrawPath(subtleBorderPen, path);
-                }
-            }
-
-            // Draw Logo or fallback to Truck glyph
+            // Draw plain logo (no white tile or shadow) or fallback to Truck glyph
             var logo = GetLogo();
             if (logo != null)
             {
-                int padX = 12;
-                int padY = 8;
-                int availW = tileRect.Width - (padX * 2);
-                int availH = tileRect.Height - (padY * 2);
+                float scale = Math.Min((float)tileRect.Width / logo.Width, (float)tileRect.Height / logo.Height);
+                int destW = Math.Max(1, (int)(logo.Width * scale));
+                int destH = Math.Max(1, (int)(logo.Height * scale));
+                int destX = tileRect.X + (tileRect.Width - destW) / 2;
+                int destY = tileRect.Y + (tileRect.Height - destH) / 2;
 
-                if (availW > 0 && availH > 0)
-                {
-                    float scale = Math.Min((float)availW / logo.Width, (float)availH / logo.Height);
-                    int destW = Math.Max(1, (int)(logo.Width * scale));
-                    int destH = Math.Max(1, (int)(logo.Height * scale));
-                    int destX = tileRect.X + (tileRect.Width - destW) / 2;
-                    int destY = tileRect.Y + (tileRect.Height - destH) / 2;
-
-                    g.InterpolationMode = InterpolationMode.HighQualityBicubic;
-                    g.DrawImage(logo, new Rectangle(destX, destY, destW, destH));
-                }
+                g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                g.DrawImage(logo, new Rectangle(destX, destY, destW, destH));
             }
             else
             {
@@ -325,30 +296,6 @@ namespace FinalProjectFleetLink.UI
                 };
                 g.DrawString(Icons.Truck, iconFont, iconBrush, tileRect, sf);
             }
-        }
-
-        private static GraphicsPath CreateRoundedRectangle(Rectangle rect, int radius)
-        {
-            var path = new GraphicsPath();
-            if (radius <= 0)
-            {
-                path.AddRectangle(rect);
-                return path;
-            }
-
-            int diameter = radius * 2;
-            var arc = new Rectangle(rect.Location, new Size(diameter, diameter));
-
-            path.AddArc(arc, 180, 90);
-            arc.X = rect.Right - diameter;
-            path.AddArc(arc, 270, 90);
-            arc.Y = rect.Bottom - diameter;
-            path.AddArc(arc, 0, 90);
-            arc.X = rect.Left;
-            path.AddArc(arc, 90, 90);
-
-            path.CloseFigure();
-            return path;
         }
     }
 }

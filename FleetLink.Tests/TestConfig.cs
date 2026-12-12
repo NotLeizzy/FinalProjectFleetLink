@@ -57,6 +57,14 @@ public static class TestConfig
         var builder = new SqlConnectionStringBuilder(connectionString);
         var server = builder.DataSource?.Trim() ?? string.Empty;
         var hostPart = server.Split('\\')[0].Trim();
+        var dbName = builder.InitialCatalog?.Trim() ?? string.Empty;
+
+        if (string.Equals(dbName, "db81959", StringComparison.OrdinalIgnoreCase)
+            || server.Contains("databaseasp.net", StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvalidOperationException(
+                $"SAFETY ABORT: TestDatabaseFixture must never run against the cloud database '{dbName}' on '{server}'.");
+        }
 
         var isLocalHost = string.Equals(hostPart, "localhost", StringComparison.OrdinalIgnoreCase)
             || string.Equals(hostPart, ".", StringComparison.OrdinalIgnoreCase)
@@ -69,10 +77,10 @@ public static class TestConfig
                 $"SAFETY ABORT: Test database server '{server}' is not local (localhost, ., (localdb), or '{Environment.MachineName}').");
         }
 
-        if (!string.Equals(builder.InitialCatalog, "FleetLinkDB_Test", StringComparison.OrdinalIgnoreCase))
+        if (!dbName.EndsWith("_Test", StringComparison.OrdinalIgnoreCase))
         {
             throw new InvalidOperationException(
-                $"SAFETY ABORT: Initial Catalog must be 'FleetLinkDB_Test', got '{builder.InitialCatalog}'.");
+                $"SAFETY ABORT: Initial Catalog must end with '_Test', got '{builder.InitialCatalog}'.");
         }
     }
 

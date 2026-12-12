@@ -203,9 +203,11 @@ public sealed class UserService
         string email,
         int? excludedUserId)
     {
-        return await db.UserAccounts.AnyAsync(user =>
-            user.Email.ToLower() == email
-            && (!excludedUserId.HasValue || user.UserId != excludedUserId.Value));
+        return await db.UserAccounts
+            .IgnoreQueryFilters()
+            .AnyAsync(user =>
+                user.Email.ToLower() == email
+                && (!excludedUserId.HasValue || user.UserId != excludedUserId.Value));
     }
 
     private static async Task EnsureAdministratorIsNotDemotedAsync(

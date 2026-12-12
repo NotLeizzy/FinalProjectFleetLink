@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace FinalProjectFleetLink.Data;
 
-public partial class VehicleAssignment
+public partial class VehicleAssignment : ISyncableEntity
 {
     public int AssignmentId { get; set; }
 
@@ -14,6 +14,14 @@ public partial class VehicleAssignment
     public DateOnly StartDate { get; set; }
 
     public DateOnly? EndDate { get; set; }
+
+    public Guid SyncId { get; set; }
+
+    public DateTime LastModified { get; set; }
+
+    public bool IsDeleted { get; set; }
+
+    public byte SyncStatus { get; set; }
 
     public virtual Driver Driver { get; set; } = null!;
 

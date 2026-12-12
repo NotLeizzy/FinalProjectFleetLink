@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace FinalProjectFleetLink.Data;
 
-public partial class Branch
+public partial class Branch : ISyncableEntity
 {
     public int BranchId { get; set; }
 
@@ -14,6 +14,14 @@ public partial class Branch
     public string? Address { get; set; }
 
     public bool IsActive { get; set; }
+
+    public Guid SyncId { get; set; }
+
+    public DateTime LastModified { get; set; }
+
+    public bool IsDeleted { get; set; }
+
+    public byte SyncStatus { get; set; }
 
     public virtual ICollection<Driver> Drivers { get; set; } = new List<Driver>();
 

@@ -260,7 +260,7 @@ public static class ReportPdfExporter
         {
             if (Application.Current is not null)
             {
-                var info = Application.GetResourceStream(new Uri("pack://application:,,,/FleetLink;component/Assets/logo.png"));
+                var info = Application.GetResourceStream(new Uri("pack://application:,,,/FleetLink;component/Assets/FleetLink_logo_transparent.png"));
                 if (info?.Stream is not null)
                 {
                     return info.Stream;
@@ -275,7 +275,7 @@ public static class ReportPdfExporter
         var current = new DirectoryInfo(AppContext.BaseDirectory);
         while (current is not null)
         {
-            var candidate = Path.Combine(current.FullName, "Design", "logo.png");
+            var candidate = Path.Combine(current.FullName, "Design", "FleetLink_logo_transparent.png");
             if (File.Exists(candidate))
             {
                 return File.OpenRead(candidate);

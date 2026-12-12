@@ -169,7 +169,17 @@ public sealed class TripShipmentService
 
         await using var transaction = await db.Database.BeginTransactionAsync();
         shipment.Status = (int)ShipmentStatus.Assigned;
-        trip.Shipments.Add(shipment);
+        var existingLink = await db.TripShipments
+            .IgnoreQueryFilters()
+            .SingleOrDefaultAsync(ts => ts.TripId == tripId && ts.ShipmentId == shipmentId);
+        if (existingLink is not null)
+        {
+            existingLink.IsDeleted = false;
+        }
+        else
+        {
+            trip.Shipments.Add(shipment);
+        }
         await ServiceErrors.ExecuteDatabaseAsync(
             () => db.SaveChangesAsync(),
             "add the shipment to the trip");

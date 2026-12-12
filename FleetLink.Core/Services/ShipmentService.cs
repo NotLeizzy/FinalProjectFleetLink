@@ -278,9 +278,11 @@ public sealed class ShipmentService
         int? excludedShipmentId)
     {
         var normalized = referenceNo.ToUpper();
-        return await db.Shipments.AnyAsync(shipment =>
-            shipment.ReferenceNo.ToUpper() == normalized
-            && (!excludedShipmentId.HasValue || shipment.ShipmentId != excludedShipmentId.Value));
+        return await db.Shipments
+            .IgnoreQueryFilters()
+            .AnyAsync(shipment =>
+                shipment.ReferenceNo.ToUpper() == normalized
+                && (!excludedShipmentId.HasValue || shipment.ShipmentId != excludedShipmentId.Value));
     }
 
     private static void ValidateBranch(int? branchId)

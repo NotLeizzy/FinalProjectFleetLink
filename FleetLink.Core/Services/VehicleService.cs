@@ -353,9 +353,11 @@ public sealed class VehicleService
 
     private static async Task<bool> PlateExistsAsync(FleetLinkDbContext db, string plateNo, int? excludeId)
     {
-        return await db.Vehicles.AnyAsync(v =>
-            v.PlateNo.ToUpper() == plateNo &&
-            (!excludeId.HasValue || v.VehicleId != excludeId.Value));
+        return await db.Vehicles
+            .IgnoreQueryFilters()
+            .AnyAsync(v =>
+                v.PlateNo.ToUpper() == plateNo &&
+                (!excludeId.HasValue || v.VehicleId != excludeId.Value));
     }
 
     private static void EnsureBranchScope(int branchId)

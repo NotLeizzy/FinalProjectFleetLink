@@ -311,9 +311,11 @@ public sealed class DriverService
 
     private static async Task<bool> LicenseExistsAsync(FleetLinkDbContext db, string licenseNo, int? excludeId)
     {
-        return await db.Drivers.AnyAsync(d =>
-            d.LicenseNo.ToUpper() == licenseNo &&
-            (!excludeId.HasValue || d.DriverId != excludeId.Value));
+        return await db.Drivers
+            .IgnoreQueryFilters()
+            .AnyAsync(d =>
+                d.LicenseNo.ToUpper() == licenseNo &&
+                (!excludeId.HasValue || d.DriverId != excludeId.Value));
     }
 
     private static void EnsureBranchScope(int branchId)

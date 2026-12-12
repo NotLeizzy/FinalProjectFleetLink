@@ -33,9 +33,13 @@ public sealed class TestDatabaseFixture
         SessionHelper.Clear();
 
         await using var db = DbContextFactory.Create();
+        TestConfig.ValidateSafeTestConnection(db.Database.GetDbConnection().ConnectionString);
         var realEmails = TestConfig.RealAccountEmails.ToHashSet(StringComparer.OrdinalIgnoreCase);
 
         // Delete all test data in reverse dependency order, preserving the 5 real UserAccounts and original Branch(es).
+        await db.Database.ExecuteSqlRawAsync("DELETE FROM SyncConflict");
+        await db.Database.ExecuteSqlRawAsync("DELETE FROM SyncLog");
+        await db.Database.ExecuteSqlRawAsync("UPDATE SyncState SET LastPullUtc = NULL, LastPushUtc = NULL");
         await db.Database.ExecuteSqlRawAsync("DELETE FROM Dispatch");
         await db.Database.ExecuteSqlRawAsync("DELETE FROM FuelLog");
         await db.Database.ExecuteSqlRawAsync("DELETE FROM Maintenance");
