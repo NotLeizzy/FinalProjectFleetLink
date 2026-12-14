@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
@@ -56,13 +57,30 @@ public partial class MainWindow : Window
             return;
         }
 
-        UserFullName.Text = user.FullName;
-        UserRole.Text = GetRoleName(user.Role);
-        AvatarInitials.Text = HeaderAvatarInitials.Text = GetInitials(user.FullName);
-        UserBranch.Text = user.IsHeadOffice ? "Head Office" : await GetBranchNameAsync(user.BranchId);
-        BranchChip.Text = UserBranch.Text;
+        var branchName = user.IsHeadOffice ? "Head Office" : await GetBranchNameAsync(user.BranchId);
+        ApplyUserProfile(user.FullName, user.Role, branchName);
         BuildMenu(user.Role);
         App.SyncCoordinator.TriggerSyncAfterLogin();
+    }
+
+    internal void ApplyUserProfile(string fullName, Role role, string branchName)
+    {
+        var roleName = GetRoleName(role);
+        var cleanName = string.IsNullOrWhiteSpace(fullName) ? roleName : fullName.Trim();
+        var isDuplicateRole = string.Equals(cleanName, roleName, StringComparison.OrdinalIgnoreCase);
+
+        UserFullName.Text = cleanName;
+        UserFullName.ToolTip = cleanName;
+        UserRole.Text = roleName;
+        UserRolePill.ToolTip = roleName;
+        UserRolePill.Visibility = isDuplicateRole ? Visibility.Collapsed : Visibility.Visible;
+
+        AvatarInitials.Text = HeaderAvatarInitials.Text = GetInitials(cleanName);
+
+        var resolvedBranch = string.IsNullOrWhiteSpace(branchName) ? "Head Office" : branchName.Trim();
+        UserBranch.Text = resolvedBranch;
+        UserBranch.ToolTip = resolvedBranch;
+        BranchChip.Text = resolvedBranch;
     }
 
     private void BuildMenu(Role role)
@@ -317,53 +335,62 @@ public partial class MainWindow : Window
         ApplySyncSnapshot(snapshot);
     }
 
-    private void ApplySyncSnapshot(SyncStatusSnapshot snapshot)
+    internal void ApplySyncSnapshot(SyncStatusSnapshot snapshot)
     {
         SyncNowButton.IsEnabled = !snapshot.IsSyncing;
+        SyncNowButton.ToolTip = snapshot.IsSyncing
+            ? "Syncing with cloud database..."
+            : "Sync local changes with cloud database";
 
+        var timePart = snapshot.LastSyncedUtc.HasValue
+            ? snapshot.LastSyncedUtc.Value.ToLocalTime().ToString("HH:mm", CultureInfo.InvariantCulture)
+            : null;
+        var lastSyncedSummary = timePart is not null
+            ? $"Last synced: {timePart}"
+            : "Last synced: Never";
+
+        string reason;
         switch (snapshot.ConnectionState)
         {
             case SyncConnectionState.Online:
-                SyncStatusLabel.Text = "Online";
+                SyncStatusLabel.Text = timePart is not null ? $"Online · {timePart}" : "Online";
                 SyncStatusDot.Fill = new SolidColorBrush(Color.FromRgb(46, 157, 104));
-                SyncStatusPill.Background = new SolidColorBrush(Color.FromArgb(46, 46, 157, 104));
-                SyncStatusPill.ToolTip = SecretRedactor.Redact(snapshot.Reason ?? "Connected to cloud database.");
+                reason = SecretRedactor.Redact(snapshot.Reason ?? "Connected to cloud database.");
                 break;
             case SyncConnectionState.Syncing:
-                SyncStatusLabel.Text = "Syncing";
+                SyncStatusLabel.Text = "Syncing...";
                 SyncStatusDot.Fill = new SolidColorBrush(Color.FromRgb(245, 166, 35));
-                SyncStatusPill.Background = new SolidColorBrush(Color.FromArgb(48, 245, 166, 35));
-                SyncStatusPill.ToolTip = "Syncing with cloud database...";
+                reason = "Syncing with cloud database...";
                 break;
             case SyncConnectionState.CloudBlocked:
-                SyncStatusLabel.Text = "Blocked";
+                SyncStatusLabel.Text = timePart is not null ? $"Blocked · {timePart}" : "Blocked";
                 SyncStatusDot.Fill = new SolidColorBrush(Color.FromRgb(239, 68, 68));
-                SyncStatusPill.Background = new SolidColorBrush(Color.FromArgb(52, 239, 68, 68));
-                SyncStatusPill.ToolTip = SecretRedactor.Redact(
+                reason = SecretRedactor.Redact(
                     !string.IsNullOrWhiteSpace(snapshot.Reason)
                         ? snapshot.Reason
                         : CloudFailureClassifier.GetUserMessage(snapshot.FailureKind));
                 break;
             default:
-                SyncStatusLabel.Text = "Offline";
+                SyncStatusLabel.Text = timePart is not null ? $"Offline · {timePart}" : "Offline";
                 SyncStatusDot.Fill = new SolidColorBrush(Color.FromRgb(148, 163, 184));
-                SyncStatusPill.Background = new SolidColorBrush(Color.FromArgb(40, 255, 255, 255));
-                SyncStatusPill.ToolTip = SecretRedactor.Redact(
+                reason = SecretRedactor.Redact(
                     !string.IsNullOrWhiteSpace(snapshot.Reason)
                         ? snapshot.Reason
                         : CloudFailureClassifier.NetworkUnreachableMessage);
                 break;
         }
 
-        SyncLastSyncedText.Text = snapshot.LastSyncedUtc.HasValue
-            ? $"Last synced: {snapshot.LastSyncedUtc.Value.ToLocalTime().ToString("HH:mm", CultureInfo.InvariantCulture)}"
-            : "Last synced: Never";
-
         var conflictWord = snapshot.ConflictCount == 1 ? "conflict" : "conflicts";
-        SyncConflictText.Text = $"{snapshot.ConflictCount} {conflictWord}";
+        var conflictSummary = $"{snapshot.ConflictCount} {conflictWord}";
+        SyncConflictText.Text = conflictSummary;
         SyncConflictText.Foreground = snapshot.ConflictCount > 0
-            ? new SolidColorBrush(Color.FromRgb(245, 166, 35))
-            : new SolidColorBrush(Color.FromRgb(191, 211, 226));
+            ? new SolidColorBrush(Color.FromRgb(255, 196, 92))
+            : (Brush)FindResource("SidebarMutedBrush");
+
+        var fullTooltip = $"{reason}\n{lastSyncedSummary} · {conflictSummary}";
+        SyncStatusRow.ToolTip = fullTooltip;
+        SyncStatusLabel.ToolTip = fullTooltip;
+        SyncConflictText.ToolTip = fullTooltip;
     }
 
     private async void SyncNowButton_Click(object sender, RoutedEventArgs e)
@@ -445,8 +472,70 @@ public partial class MainWindow : Window
         return page;
     }
 
+    private void UserCardBorder_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+    {
+        if (IsDescendantOfButton(e.OriginalSource as DependencyObject))
+        {
+            return;
+        }
+
+        ToggleUserCardPopup();
+        e.Handled = true;
+    }
+
+    private void UserCardBorder_MouseRightButtonUp(object sender, MouseButtonEventArgs e)
+    {
+        if (IsDescendantOfButton(e.OriginalSource as DependencyObject))
+        {
+            return;
+        }
+
+        UserCardPopup.IsOpen = true;
+        Dispatcher.BeginInvoke(() => PopupSignOutButton.Focus(), DispatcherPriority.Input);
+        e.Handled = true;
+    }
+
+    private void ToggleUserCardPopup()
+    {
+        UserCardPopup.IsOpen = !UserCardPopup.IsOpen;
+        if (UserCardPopup.IsOpen)
+        {
+            Dispatcher.BeginInvoke(() => PopupSignOutButton.Focus(), DispatcherPriority.Input);
+        }
+    }
+
+    private void PopupSignOutButton_Click(object sender, RoutedEventArgs e)
+    {
+        UserCardPopup.IsOpen = false;
+        SignOutButton_Click(sender, e);
+    }
+
+    private void UserCardPopup_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Escape)
+        {
+            UserCardPopup.IsOpen = false;
+            e.Handled = true;
+        }
+    }
+
+    private static bool IsDescendantOfButton(DependencyObject? source)
+    {
+        var current = source;
+        while (current is not null)
+        {
+            if (current is ButtonBase)
+            {
+                return true;
+            }
+            current = VisualTreeHelper.GetParent(current);
+        }
+        return false;
+    }
+
     private void SignOutButton_Click(object sender, RoutedEventArgs e)
     {
+        UserCardPopup.IsOpen = false;
         Session.Logout();
         ReturnToLogin();
     }
@@ -515,8 +604,16 @@ public partial class MainWindow : Window
 
     private static string GetInitials(string fullName)
     {
-        var parts = fullName.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        return parts.Length >= 2 ? $"{parts[0][0]}{parts[^1][0]}".ToUpperInvariant() : fullName[..Math.Min(2, fullName.Length)].ToUpperInvariant();
+        var trimmed = fullName.Trim();
+        if (string.IsNullOrEmpty(trimmed))
+        {
+            return "?";
+        }
+
+        var parts = trimmed.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        return parts.Length >= 2
+            ? $"{parts[0][0]}{parts[^1][0]}".ToUpperInvariant()
+            : trimmed[..Math.Min(2, trimmed.Length)].ToUpperInvariant();
     }
 }
 
