@@ -1,7 +1,6 @@
 using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Media;
 using FinalProjectFleetLink.Helpers;
 using FinalProjectFleetLink.Models;
 using FinalProjectFleetLink.Services;
@@ -23,12 +22,17 @@ public sealed class ShipmentEditorDialog : DialogWindow
     private readonly TextBox _destination = new() { MaxLength = 150 };
 
     public ShipmentEditorDialog(ShipmentService service, ShipmentListItem? existing = null)
-        : base(existing is null ? "Add Shipment" : "Edit Shipment", new Border(), "Save")
+        : base(
+            existing is null ? "Add Shipment" : "Edit Shipment",
+            new Border(),
+            primaryText: existing is null ? "Create Shipment" : "Save Changes",
+            subtitle: existing is null
+                ? "Create a pending shipment ready for trip assignment."
+                : $"Update pending shipment {existing.ReferenceNo}.")
     {
         _service = service;
         _existing = existing;
         Width = 540;
-        Height = 470;
         DialogContentHost.Content = BuildContent();
         ValidatePrimaryAsync = SaveAsync;
         Loaded += async (_, _) => await LoadOptionsAsync();
@@ -63,38 +67,15 @@ public sealed class ShipmentEditorDialog : DialogWindow
             _weight.Text = "1";
         }
 
-        return GridOf(
-            ("Branch", _branch),
-            ("Reference No", _reference),
-            ("Description", _description),
-            ("Weight (kg)", _weight),
-            ("Cargo Type", _cargoType),
-            ("Origin", _origin),
-            ("Destination", _destination));
-    }
-
-    private static Grid GridOf(params (string Label, Control Control)[] fields)
-    {
-        var grid = new Grid();
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(130) });
-        grid.ColumnDefinitions.Add(new ColumnDefinition());
-        for (var i = 0; i < fields.Length; i++)
-        {
-            grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(48) });
-            var label = new TextBlock
-            {
-                Text = fields[i].Label,
-                VerticalAlignment = VerticalAlignment.Center,
-                Foreground = (Brush)Application.Current.FindResource("MutedBrush")
-            };
-            Grid.SetRow(label, i);
-            grid.Children.Add(label);
-            fields[i].Control.Margin = new Thickness(0, 4, 0, 4);
-            Grid.SetRow(fields[i].Control, i);
-            Grid.SetColumn(fields[i].Control, 1);
-            grid.Children.Add(fields[i].Control);
-        }
-        return grid;
+        return CreateFormGrid(
+            135,
+            ("Branch", _branch, null),
+            ("Reference No", _reference, null),
+            ("Description", _description, null),
+            ("Weight (kg)", _weight, null),
+            ("Cargo Type", _cargoType, null),
+            ("Origin", _origin, null),
+            ("Destination", _destination, null));
     }
 
     private async Task LoadOptionsAsync()
@@ -126,8 +107,8 @@ public sealed class ShipmentEditorDialog : DialogWindow
         }
         catch (Exception ex)
         {
-            MessageDialog.Error(this, "Shipment options could not be loaded.\n" + ExceptionHelper.ToFriendlyMessage(ex), "Shipment Error");
-            DialogResult = false;
+            ExceptionHelper.Log(ex, "ShipmentEditor LoadOptions");
+            ShowError("Shipment options could not be loaded. " + ExceptionHelper.ToFriendlyMessage(ex));
         }
     }
 
@@ -135,13 +116,13 @@ public sealed class ShipmentEditorDialog : DialogWindow
     {
         if (_branch.SelectedValue is not int branchId || _cargoType.SelectedItem is not CargoOption cargo)
         {
-            MessageDialog.Warning(this, "Select a branch and cargo type.", "Validation Error");
+            ShowError("Select a branch and cargo type.");
             return false;
         }
-        if (!decimal.TryParse(_weight.Text.Trim(), NumberStyles.Number, CultureInfo.InvariantCulture, out var weight) &&
-            !decimal.TryParse(_weight.Text.Trim(), NumberStyles.Number, CultureInfo.CurrentCulture, out weight))
+        if ((!decimal.TryParse(_weight.Text.Trim(), NumberStyles.Number, CultureInfo.InvariantCulture, out var weight) &&
+             !decimal.TryParse(_weight.Text.Trim(), NumberStyles.Number, CultureInfo.CurrentCulture, out weight)) || weight <= 0)
         {
-            MessageDialog.Warning(this, "Weight must be greater than zero.", "Validation Error");
+            ShowError("Weight must be greater than zero.");
             return false;
         }
 
@@ -160,25 +141,25 @@ public sealed class ShipmentEditorDialog : DialogWindow
                 : await _service.UpdateAsync(_existing.ShipmentId, request);
             if (!result.Success)
             {
-                MessageDialog.Warning(this, result.ErrorMessage ?? "The shipment could not be saved.", "Shipment Error");
+                ShowError(result.ErrorMessage ?? "The shipment could not be saved.");
                 return false;
             }
             return true;
         }
         catch (ArgumentException ex)
         {
-            MessageDialog.Warning(this, ExceptionHelper.ToFriendlyMessage(ex), "Validation Error");
+            ShowError(ExceptionHelper.ToFriendlyMessage(ex));
             return false;
         }
         catch (UnauthorizedAccessException ex)
         {
-            MessageDialog.Warning(this, ExceptionHelper.ToFriendlyMessage(ex), "Access Denied");
+            ShowError(ExceptionHelper.ToFriendlyMessage(ex));
             return false;
         }
         catch (Exception ex)
         {
             ExceptionHelper.Log(ex, "Shipment Save");
-            MessageDialog.Error(this, "The shipment could not be saved.\n" + ExceptionHelper.ToFriendlyMessage(ex), "Shipment Error");
+            ShowError("The shipment could not be saved. " + ExceptionHelper.ToFriendlyMessage(ex));
             return false;
         }
     }

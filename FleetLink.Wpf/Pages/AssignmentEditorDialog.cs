@@ -16,17 +16,23 @@ public sealed class AssignmentEditorDialog : DialogWindow
     private readonly ComboBox _vehicle = new();
     private readonly ComboBox _driver = new();
     private readonly DatePicker _startDate = new() { SelectedDate = DateTime.Today };
-    private readonly TextBlock _vehicleInfo = new() { Foreground = (Brush)Application.Current.FindResource("WarningBrush"), TextWrapping = TextWrapping.Wrap };
-    private readonly TextBlock _driverInfo = new() { Foreground = (Brush)Application.Current.FindResource("WarningBrush"), TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock _vehicleInfo = new() { Foreground = (Brush)Application.Current.FindResource("WarningBrush"), FontSize = 12, TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock _driverInfo = new() { Foreground = (Brush)Application.Current.FindResource("WarningBrush"), FontSize = 12, TextWrapping = TextWrapping.Wrap };
+    private bool _loading;
 
     public AssignmentEditorDialog(AssignmentService service, bool reassign, int? vehicleId = null)
-        : base(reassign ? "Reassign Driver" : "Assign Driver", new Border(), reassign ? "Reassign" : "Assign")
+        : base(
+            reassign ? "Reassign Driver" : "Assign Driver",
+            new Border(),
+            primaryText: reassign ? "Reassign Driver" : "Assign Driver",
+            subtitle: reassign
+                ? "Assign a different available driver to this vehicle."
+                : "Pair an available vehicle with an available driver in the same branch.")
     {
         _service = service;
         _reassign = reassign;
         _initialVehicleId = vehicleId;
         Width = 540;
-        Height = 360;
         DialogContentHost.Content = BuildContent();
         ValidatePrimaryAsync = SaveAsync;
         Loaded += async (_, _) => await LoadOptionsAsync();
@@ -36,54 +42,39 @@ public sealed class AssignmentEditorDialog : DialogWindow
     {
         _vehicle.DisplayMemberPath = nameof(VehicleAssignmentOption.PlateNo);
         _vehicle.SelectedValuePath = nameof(VehicleAssignmentOption.VehicleId);
-        _vehicle.SelectionChanged += async (_, _) => await RefreshDriversAsync();
+        _vehicle.SelectionChanged += async (_, _) => { if (!_loading) await RefreshDriversAsync(); };
 
         _driver.DisplayMemberPath = nameof(DriverAssignmentOption.FullName);
         _driver.SelectedValuePath = nameof(DriverAssignmentOption.DriverId);
         _driver.SelectionChanged += (_, _) => UpdateDriverInfo();
 
-        var grid = new Grid();
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(130) });
-        grid.ColumnDefinitions.Add(new ColumnDefinition());
+        var grid = CreateFormGrid(
+            130,
+            ("Vehicle", _vehicle, null),
+            ("Driver", _driver, null),
+            ("Start Date", _startDate, null));
 
-        AddRow(grid, 0, "Vehicle", _vehicle);
-        AddRow(grid, 1, "Driver", _driver);
-        AddRow(grid, 2, "Start Date", _startDate);
-
-        grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(28) });
-        Grid.SetRow(_vehicleInfo, 3);
+        var infoRowStart = grid.RowDefinitions.Count;
+        grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        _vehicleInfo.Margin = new Thickness(2, 4, 0, 2);
+        Grid.SetRow(_vehicleInfo, infoRowStart);
         Grid.SetColumn(_vehicleInfo, 1);
         grid.Children.Add(_vehicleInfo);
 
-        grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(28) });
-        Grid.SetRow(_driverInfo, 4);
+        grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        _driverInfo.Margin = new Thickness(2, 2, 0, 2);
+        Grid.SetRow(_driverInfo, infoRowStart + 1);
         Grid.SetColumn(_driverInfo, 1);
         grid.Children.Add(_driverInfo);
 
         return grid;
     }
 
-    private static void AddRow(Grid grid, int row, string labelText, Control control)
-    {
-        grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(48) });
-        var label = new TextBlock
-        {
-            Text = labelText,
-            VerticalAlignment = VerticalAlignment.Center,
-            Foreground = (Brush)Application.Current.FindResource("MutedBrush")
-        };
-        Grid.SetRow(label, row);
-        grid.Children.Add(label);
-        control.Margin = new Thickness(0, 4, 0, 4);
-        Grid.SetRow(control, row);
-        Grid.SetColumn(control, 1);
-        grid.Children.Add(control);
-    }
-
     private async Task LoadOptionsAsync()
     {
         try
         {
+            _loading = true;
             var branchId = Session.CurrentUser!.IsHeadOffice ? null : Session.CurrentUser.BranchId;
             var vehicleOptions = await _service.GetVehicleOptionsAsync(branchId);
             var visibleVehicles = vehicleOptions
@@ -97,12 +88,14 @@ public sealed class AssignmentEditorDialog : DialogWindow
             {
                 _vehicle.SelectedIndex = 0;
             }
+            _loading = false;
             await RefreshDriversAsync();
         }
         catch (Exception ex)
         {
-            MessageDialog.Error(this, "Assignment options could not be loaded.\n" + ExceptionHelper.ToFriendlyMessage(ex), "Assignment Error");
-            DialogResult = false;
+            _loading = false;
+            ExceptionHelper.Log(ex, "AssignmentEditor LoadOptions");
+            ShowError("Assignment options could not be loaded. " + ExceptionHelper.ToFriendlyMessage(ex));
         }
     }
 
@@ -116,9 +109,10 @@ public sealed class AssignmentEditorDialog : DialogWindow
             return;
         }
 
+        _vehicleInfo.Foreground = (Brush)Application.Current.FindResource(vehicle.IsAvailable ? "MutedBrush" : "WarningBrush");
         _vehicleInfo.Text = vehicle.IsAvailable
-            ? $"Branch: {vehicle.BranchName}"
-            : $"Unavailable: {vehicle.UnavailableReason}";
+            ? $"Vehicle branch: {vehicle.BranchName}"
+            : $"Vehicle unavailable: {vehicle.UnavailableReason}";
 
         try
         {
@@ -132,7 +126,8 @@ public sealed class AssignmentEditorDialog : DialogWindow
         }
         catch (Exception ex)
         {
-            MessageDialog.Error(this, "Driver options could not be loaded.\n" + ExceptionHelper.ToFriendlyMessage(ex), "Assignment Error");
+            ExceptionHelper.Log(ex, "AssignmentEditor RefreshDrivers");
+            ShowError("Driver options could not be loaded. " + ExceptionHelper.ToFriendlyMessage(ex));
         }
     }
 
@@ -144,9 +139,10 @@ public sealed class AssignmentEditorDialog : DialogWindow
             return;
         }
 
+        _driverInfo.Foreground = (Brush)Application.Current.FindResource(driver.IsAvailable ? "MutedBrush" : "WarningBrush");
         _driverInfo.Text = driver.IsAvailable
-            ? $"Branch: {driver.BranchName}"
-            : $"Unavailable: {driver.UnavailableReason}";
+            ? $"Driver branch: {driver.BranchName}"
+            : $"Driver unavailable: {driver.UnavailableReason}";
     }
 
     private async Task<bool> SaveAsync()
@@ -154,17 +150,17 @@ public sealed class AssignmentEditorDialog : DialogWindow
         if (_vehicle.SelectedItem is not VehicleAssignmentOption vehicle ||
             _driver.SelectedItem is not DriverAssignmentOption driver)
         {
-            MessageDialog.Warning(this, "Select a vehicle and a driver.", "Validation Error");
+            ShowError("Select a vehicle and a driver.");
             return false;
         }
         if (!vehicle.IsAvailable || !driver.IsAvailable)
         {
-            MessageDialog.Warning(this, "The selected vehicle or driver is unavailable.", "Validation Error");
+            ShowError("The selected vehicle or driver is unavailable.");
             return false;
         }
         if (_startDate.SelectedDate is not DateTime startDate)
         {
-            MessageDialog.Warning(this, "Please select a start date.", "Validation Error");
+            ShowError("Please select a start date.");
             return false;
         }
 
@@ -190,7 +186,7 @@ public sealed class AssignmentEditorDialog : DialogWindow
 
             if (!result.Success)
             {
-                MessageDialog.Warning(this, result.ErrorMessage ?? "The assignment could not be saved.", "Assignment Error");
+                ShowError(result.ErrorMessage ?? "The assignment could not be saved.");
                 return false;
             }
 
@@ -198,18 +194,18 @@ public sealed class AssignmentEditorDialog : DialogWindow
         }
         catch (ArgumentException ex)
         {
-            MessageDialog.Warning(this, ExceptionHelper.ToFriendlyMessage(ex), "Validation Error");
+            ShowError(ExceptionHelper.ToFriendlyMessage(ex));
             return false;
         }
         catch (InvalidOperationException ex)
         {
-            MessageDialog.Warning(this, ExceptionHelper.ToFriendlyMessage(ex), "Assignment Error");
+            ShowError(ExceptionHelper.ToFriendlyMessage(ex));
             return false;
         }
         catch (Exception ex)
         {
             ExceptionHelper.Log(ex, "Assignment Save");
-            MessageDialog.Error(this, "The assignment could not be saved.\n" + ExceptionHelper.ToFriendlyMessage(ex), "Assignment Error");
+            ShowError("The assignment could not be saved. " + ExceptionHelper.ToFriendlyMessage(ex));
             return false;
         }
     }
@@ -219,36 +215,28 @@ public sealed class EndAssignmentDialog : DialogWindow
 {
     private readonly AssignmentService _service;
     private readonly int _assignmentId;
-    private readonly DatePicker _endDate = new() { SelectedDate = DateTime.Today };
+    private readonly DatePicker _endDate = new();
 
     public EndAssignmentDialog(AssignmentService service, AssignmentListItem assignment)
-        : base("End Assignment", new Border(), "End")
+        : base(
+            "End Assignment",
+            new Border(),
+            primaryText: "End Assignment",
+            subtitle: $"Record the end date for {assignment.PlateNo} ({assignment.DriverName}).")
     {
         _service = service;
         _assignmentId = assignment.AssignmentId;
-        Width = 400;
-        Height = 230;
-        _endDate.DisplayDateStart = assignment.StartDate.ToDateTime(TimeOnly.MinValue);
-        _endDate.DisplayDateEnd = DateTime.Today;
+        Width = 460;
 
-        var grid = new Grid();
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(110) });
-        grid.ColumnDefinitions.Add(new ColumnDefinition());
-        grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(48) });
-        var label = new TextBlock
-        {
-            Text = "End Date",
-            VerticalAlignment = VerticalAlignment.Center,
-            Foreground = (Brush)Application.Current.FindResource("MutedBrush")
-        };
-        Grid.SetRow(label, 0);
-        grid.Children.Add(label);
-        _endDate.Margin = new Thickness(0, 4, 0, 4);
-        Grid.SetRow(_endDate, 0);
-        Grid.SetColumn(_endDate, 1);
-        grid.Children.Add(_endDate);
+        var startDateTime = assignment.StartDate.ToDateTime(TimeOnly.MinValue);
+        var maxDate = startDateTime > DateTime.Today ? startDateTime : DateTime.Today;
+        _endDate.DisplayDateStart = startDateTime;
+        _endDate.DisplayDateEnd = maxDate;
+        _endDate.SelectedDate = DateTime.Today < startDateTime ? startDateTime : DateTime.Today;
 
-        DialogContentHost.Content = grid;
+        DialogContentHost.Content = CreateFormGrid(
+            120,
+            ("End Date", _endDate, $"Must be on or after {assignment.StartDate:dd MMM yyyy}."));
         ValidatePrimaryAsync = EndAsync;
     }
 
@@ -256,7 +244,7 @@ public sealed class EndAssignmentDialog : DialogWindow
     {
         if (_endDate.SelectedDate is not DateTime endDate)
         {
-            MessageDialog.Warning(this, "Please select an end date.", "End Assignment");
+            ShowError("Please select an end date.");
             return false;
         }
 
@@ -265,14 +253,14 @@ public sealed class EndAssignmentDialog : DialogWindow
             var result = await _service.EndAssignmentAsync(_assignmentId, DateOnly.FromDateTime(endDate));
             if (!result.Success)
             {
-                MessageDialog.Warning(this, result.ErrorMessage ?? "The assignment could not be ended.", "End Assignment");
+                ShowError(result.ErrorMessage ?? "The assignment could not be ended.");
                 return false;
             }
             return true;
         }
         catch (Exception ex)
         {
-            MessageDialog.Warning(this, ExceptionHelper.ToFriendlyMessage(ex), "End Assignment");
+            ShowError(ExceptionHelper.ToFriendlyMessage(ex));
             return false;
         }
     }

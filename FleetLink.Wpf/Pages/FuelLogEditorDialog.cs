@@ -21,18 +21,23 @@ public sealed class FuelLogEditorDialog : DialogWindow
     private readonly TextBox _liters = new() { MaxLength = 14 };
     private readonly TextBox _totalCost = new() { MaxLength = 14 };
     private readonly TextBox _odometer = new() { MaxLength = 12 };
-    private readonly TextBlock _expectedLabel = new();
-    private readonly TextBlock _previousLabel = new();
-    private readonly TextBlock _priceLabel = new();
+    private readonly TextBlock _expectedLabel = new() { VerticalAlignment = VerticalAlignment.Center };
+    private readonly TextBlock _previousLabel = new() { VerticalAlignment = VerticalAlignment.Center };
+    private readonly TextBlock _priceLabel = new() { VerticalAlignment = VerticalAlignment.Center, FontWeight = FontWeights.SemiBold };
     private bool _loading;
 
     public FuelLogEditorDialog(FuelMonitorService service, FuelLogEditItem? existing = null)
-        : base(existing is null ? "Record Fuel Usage" : "Edit Fuel Usage", new Border(), "Save")
+        : base(
+            existing is null ? "Record Fuel Usage" : "Edit Fuel Usage",
+            new Border(),
+            primaryText: existing is null ? "Record Fuel" : "Save Changes",
+            subtitle: existing is null
+                ? "Log a vehicle fuel fill-up and calculate fuel efficiency."
+                : "Update fuel log entry and recalculate efficiency.")
     {
         _service = service;
         _existing = existing;
         Width = 560;
-        Height = 560;
         DialogContentHost.Content = BuildContent();
         ValidatePrimaryAsync = SaveAsync;
         Loaded += async (_, _) => await LoadVehiclesAsync();
@@ -52,7 +57,8 @@ public sealed class FuelLogEditorDialog : DialogWindow
         _fuelDate.Text = initialDate.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
         _fuelDate.LostFocus += async (_, _) =>
         {
-            if (!_loading && _vehicle.SelectedItem is FuelLogVehicleOption v &&
+            if (!_loading && IsLoaded && DialogResult is null &&
+                _vehicle.SelectedItem is FuelLogVehicleOption v &&
                 TryParseDateTime(_fuelDate.Text, out var dt))
             {
                 await UpdatePreviousAsync(v.VehicleId, dt);
@@ -76,55 +82,19 @@ public sealed class FuelLogEditorDialog : DialogWindow
         _liters.TextChanged += (_, _) => UpdatePriceLabel();
         _totalCost.TextChanged += (_, _) => UpdatePriceLabel();
 
-        var grid = new Grid();
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(160) });
-        grid.ColumnDefinitions.Add(new ColumnDefinition());
-
-        AddControlRow(grid, 0, "Vehicle", _vehicle);
-        AddControlRow(grid, 1, "Trip (optional)", _trip);
-        AddControlRow(grid, 2, "Fuel date & time", _fuelDate);
-        AddControlRow(grid, 3, "Liters", _liters);
-        AddControlRow(grid, 4, "Total cost", _totalCost);
-        AddControlRow(grid, 5, "Odometer", _odometer);
-        AddTextRow(grid, 6, "Expected km/L", _expectedLabel);
-        AddTextRow(grid, 7, "Previous fuel log", _previousLabel);
-        AddTextRow(grid, 8, "Cost per liter", _priceLabel);
+        var grid = CreateFormGrid(
+            155,
+            ("Vehicle", _vehicle, null),
+            ("Trip (optional)", _trip, null),
+            ("Fuel date & time", _fuelDate, "Format: yyyy-MM-dd HH:mm"),
+            ("Liters", _liters, null),
+            ("Total cost (₱)", _totalCost, null),
+            ("Odometer (km)", _odometer, null),
+            ("Expected km/L", _expectedLabel, null),
+            ("Previous fuel log", _previousLabel, null),
+            ("Cost per liter", _priceLabel, null));
 
         return grid;
-    }
-
-    private static void AddControlRow(Grid grid, int row, string labelText, Control control)
-    {
-        grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(46) });
-        var label = new TextBlock
-        {
-            Text = labelText,
-            VerticalAlignment = VerticalAlignment.Center,
-            Foreground = (Brush)Application.Current.FindResource("MutedBrush")
-        };
-        Grid.SetRow(label, row);
-        grid.Children.Add(label);
-        control.Margin = new Thickness(0, 4, 0, 4);
-        Grid.SetRow(control, row);
-        Grid.SetColumn(control, 1);
-        grid.Children.Add(control);
-    }
-
-    private static void AddTextRow(Grid grid, int row, string labelText, TextBlock valueText)
-    {
-        grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(34) });
-        var label = new TextBlock
-        {
-            Text = labelText,
-            VerticalAlignment = VerticalAlignment.Center,
-            Foreground = (Brush)Application.Current.FindResource("MutedBrush")
-        };
-        Grid.SetRow(label, row);
-        grid.Children.Add(label);
-        valueText.VerticalAlignment = VerticalAlignment.Center;
-        Grid.SetRow(valueText, row);
-        Grid.SetColumn(valueText, 1);
-        grid.Children.Add(valueText);
     }
 
     private async Task LoadVehiclesAsync()
@@ -148,8 +118,8 @@ public sealed class FuelLogEditorDialog : DialogWindow
         catch (Exception ex)
         {
             _loading = false;
-            MessageDialog.Error(this, "Fuel vehicles could not be loaded.\n" + ExceptionHelper.ToFriendlyMessage(ex), "Fuel");
-            DialogResult = false;
+            ExceptionHelper.Log(ex, "FuelLogEditor LoadVehicles");
+            ShowError("Fuel vehicles could not be loaded. " + ExceptionHelper.ToFriendlyMessage(ex));
         }
     }
 
@@ -180,7 +150,8 @@ public sealed class FuelLogEditorDialog : DialogWindow
         }
         catch (Exception ex)
         {
-            MessageDialog.Error(this, "Trips could not be loaded.\n" + ExceptionHelper.ToFriendlyMessage(ex), "Fuel");
+            ExceptionHelper.Log(ex, "FuelLogEditor LoadTrips");
+            ShowError("Trips could not be loaded. " + ExceptionHelper.ToFriendlyMessage(ex));
         }
 
         if (TryParseDateTime(_fuelDate.Text, out var dt))
@@ -196,13 +167,13 @@ public sealed class FuelLogEditorDialog : DialogWindow
         {
             var previous = await _service.GetPreviousFuelLogAsync(vehicleId, fuelDate, _existing?.FuelLogId);
             _previousLabel.Text = previous.Odometer.HasValue
-                ? $"{previous.Odometer:N0} km on {previous.FuelDate:yyyy-MM-dd HH:mm}"
+                ? $"{previous.Odometer:N0} km on {previous.FuelDate:dd MMM yyyy, HH:mm}"
                 : "None (first log)";
         }
         catch (Exception ex)
         {
             _previousLabel.Text = "Unavailable";
-            MessageDialog.Error(this, "Previous fuel log could not be loaded.\n" + ExceptionHelper.ToFriendlyMessage(ex), "Fuel");
+            ExceptionHelper.Log(ex, "FuelLogEditor PreviousLog");
         }
     }
 
@@ -215,7 +186,7 @@ public sealed class FuelLogEditorDialog : DialogWindow
         }
         else
         {
-            _priceLabel.Text = "-";
+            _priceLabel.Text = "—";
         }
     }
 
@@ -223,27 +194,27 @@ public sealed class FuelLogEditorDialog : DialogWindow
     {
         if (_vehicle.SelectedItem is not FuelLogVehicleOption vehicle)
         {
-            MessageDialog.Warning(this, "Vehicle is required.", "Validation Error");
+            ShowError("Vehicle is required.");
             return false;
         }
         if (!TryParseDateTime(_fuelDate.Text, out var fuelDate))
         {
-            MessageDialog.Warning(this, "Fuel date is required (yyyy-MM-dd HH:mm).", "Validation Error");
+            ShowError("Fuel date is required (yyyy-MM-dd HH:mm).");
             return false;
         }
-        if (!TryParseDecimal(_liters.Text, out var liters))
+        if (!TryParseDecimal(_liters.Text, out var liters) || liters <= 0)
         {
-            MessageDialog.Warning(this, "Liters must be greater than zero.", "Validation Error");
+            ShowError("Liters must be greater than zero.");
             return false;
         }
-        if (!TryParseDecimal(_totalCost.Text, out var totalCost))
+        if (!TryParseDecimal(_totalCost.Text, out var totalCost) || totalCost < 0)
         {
-            MessageDialog.Warning(this, "Total cost must be zero or greater and have no more than two decimal places.", "Validation Error");
+            ShowError("Total cost must be zero or greater and have no more than two decimal places.");
             return false;
         }
-        if (!int.TryParse(_odometer.Text.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var odometer))
+        if (!int.TryParse(_odometer.Text.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var odometer) || odometer < 0)
         {
-            MessageDialog.Warning(this, "Odometer must be zero or greater.", "Validation Error");
+            ShowError("Odometer must be zero or greater.");
             return false;
         }
 
@@ -259,7 +230,7 @@ public sealed class FuelLogEditorDialog : DialogWindow
         }
         catch (Exception ex)
         {
-            MessageDialog.Warning(this, ExceptionHelper.ToFriendlyMessage(ex), "Fuel");
+            ShowError(ExceptionHelper.ToFriendlyMessage(ex));
             return false;
         }
 
@@ -277,14 +248,14 @@ public sealed class FuelLogEditorDialog : DialogWindow
             }
             catch (Exception ex)
             {
-                MessageDialog.Warning(this, ExceptionHelper.ToFriendlyMessage(ex), "Fuel");
+                ShowError(ExceptionHelper.ToFriendlyMessage(ex));
                 return false;
             }
         }
 
         if (!result.Success)
         {
-            MessageDialog.Warning(this, result.ErrorMessage ?? "Fuel log could not be saved.", "Fuel");
+            ShowError(result.ErrorMessage ?? "Fuel log could not be saved.");
             return false;
         }
 

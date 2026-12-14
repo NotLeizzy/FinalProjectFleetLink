@@ -24,12 +24,17 @@ public sealed class VehicleEditorDialog : DialogWindow
     private readonly ComboBox _status = new();
 
     public VehicleEditorDialog(VehicleService service, VehicleListItem? existing = null)
-        : base(existing is null ? "Add Vehicle" : "Edit Vehicle", new Border(), "Save")
+        : base(
+            existing is null ? "Add Vehicle" : "Edit Vehicle",
+            new Border(),
+            primaryText: existing is null ? "Add Vehicle" : "Save Changes",
+            subtitle: existing is null
+                ? "Register a fleet vehicle and set its capacity and fuel baseline."
+                : $"Update vehicle details for {existing.PlateNo}.")
     {
         _service = service;
         _existing = existing;
         Width = 540;
-        Height = existing is null ? 540 : 590;
         DialogContentHost.Content = BuildContent();
         ValidatePrimaryAsync = SaveAsync;
         Loaded += async (_, _) => await LoadBranchesAsync();
@@ -68,47 +73,23 @@ public sealed class VehicleEditorDialog : DialogWindow
             _odometer.Text = "0";
         }
 
-        var fields = new List<(string Label, Control Control)>
+        var rows = new List<(string Label, UIElement Control, string? Hint)>
         {
-            ("Plate No.", _plate),
-            ("Vehicle Type", _type),
-            ("Make / Model", _makeModel),
-            ("Capacity (kg)", _capacity),
-            ("Reg. Expiry", _regExpiry),
-            ("Expected km/L", _kmPerLiter),
-            ("Odometer (km)", _odometer),
-            ("Branch", _branch)
+            ("Plate No.", _plate, null),
+            ("Vehicle Type", _type, null),
+            ("Make / Model", _makeModel, "Optional (e.g., Isuzu Elf NHR)."),
+            ("Capacity (kg)", _capacity, null),
+            ("Reg. Expiry", _regExpiry, null),
+            ("Expected km/L", _kmPerLiter, "Baseline used to detect abnormal fuel usage."),
+            ("Odometer (km)", _odometer, null),
+            ("Branch", _branch, null)
         };
         if (_existing is not null)
         {
-            fields.Add(("Status", _status));
+            rows.Add(("Status", _status, null));
         }
 
-        return GridOf([.. fields]);
-    }
-
-    private static Grid GridOf(params (string Label, Control Control)[] fields)
-    {
-        var grid = new Grid();
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(140) });
-        grid.ColumnDefinitions.Add(new ColumnDefinition());
-        for (var i = 0; i < fields.Length; i++)
-        {
-            grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(48) });
-            var label = new TextBlock
-            {
-                Text = fields[i].Label,
-                VerticalAlignment = VerticalAlignment.Center,
-                Foreground = (System.Windows.Media.Brush)Application.Current.FindResource("MutedBrush")
-            };
-            Grid.SetRow(label, i);
-            grid.Children.Add(label);
-            fields[i].Control.Margin = new Thickness(0, 4, 0, 4);
-            Grid.SetRow(fields[i].Control, i);
-            Grid.SetColumn(fields[i].Control, 1);
-            grid.Children.Add(fields[i].Control);
-        }
-        return grid;
+        return CreateFormGrid(145, [.. rows]);
     }
 
     private async Task LoadBranchesAsync()
@@ -131,7 +112,8 @@ public sealed class VehicleEditorDialog : DialogWindow
         }
         catch (Exception ex)
         {
-            MessageDialog.Error(this, "Branches could not be loaded.\n" + ExceptionHelper.ToFriendlyMessage(ex), "Load Error");
+            ExceptionHelper.Log(ex, "VehicleEditor LoadBranches");
+            ShowError("Branches could not be loaded. " + ExceptionHelper.ToFriendlyMessage(ex));
         }
     }
 
@@ -139,35 +121,35 @@ public sealed class VehicleEditorDialog : DialogWindow
     {
         if (_branch.SelectedItem is not BranchOption branch)
         {
-            MessageDialog.Warning(this, "Please select a branch.", "Validation Error");
+            ShowError("Please select a branch.");
             return false;
         }
         if (_type.SelectedItem is not EnumOption<VehicleType> vtype)
         {
-            MessageDialog.Warning(this, "Please select a vehicle type.", "Validation Error");
+            ShowError("Please select a vehicle type.");
             return false;
         }
-        if (!decimal.TryParse(_capacity.Text.Trim(), NumberStyles.Number, CultureInfo.InvariantCulture, out var capacity) &&
-            !decimal.TryParse(_capacity.Text.Trim(), NumberStyles.Number, CultureInfo.CurrentCulture, out capacity))
+        if ((!decimal.TryParse(_capacity.Text.Trim(), NumberStyles.Number, CultureInfo.InvariantCulture, out var capacity) &&
+             !decimal.TryParse(_capacity.Text.Trim(), NumberStyles.Number, CultureInfo.CurrentCulture, out capacity)) || capacity <= 0)
         {
-            MessageDialog.Warning(this, "Capacity (kg) must be a positive number.", "Validation Error");
+            ShowError("Capacity (kg) must be a positive number.");
             return false;
         }
         if (_regExpiry.SelectedDate is not DateTime regDate)
         {
-            MessageDialog.Warning(this, "Registration expiry date is required.", "Validation Error");
+            ShowError("Registration expiry date is required.");
             return false;
         }
-        if (!decimal.TryParse(_kmPerLiter.Text.Trim(), NumberStyles.Number, CultureInfo.InvariantCulture, out var kmPerLiter) &&
-            !decimal.TryParse(_kmPerLiter.Text.Trim(), NumberStyles.Number, CultureInfo.CurrentCulture, out kmPerLiter))
+        if ((!decimal.TryParse(_kmPerLiter.Text.Trim(), NumberStyles.Number, CultureInfo.InvariantCulture, out var kmPerLiter) &&
+             !decimal.TryParse(_kmPerLiter.Text.Trim(), NumberStyles.Number, CultureInfo.CurrentCulture, out kmPerLiter)) || kmPerLiter <= 0)
         {
-            MessageDialog.Warning(this, "Expected km/L must be a positive number.", "Validation Error");
+            ShowError("Expected km/L must be a positive number.");
             return false;
         }
-        if (!int.TryParse(_odometer.Text.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var odometer) &&
-            !int.TryParse(_odometer.Text.Trim(), NumberStyles.Integer, CultureInfo.CurrentCulture, out odometer))
+        if ((!int.TryParse(_odometer.Text.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var odometer) &&
+             !int.TryParse(_odometer.Text.Trim(), NumberStyles.Integer, CultureInfo.CurrentCulture, out odometer)) || odometer < 0)
         {
-            MessageDialog.Warning(this, "Current odometer must be a non-negative whole number.", "Validation Error");
+            ShowError("Current odometer must be a non-negative whole number.");
             return false;
         }
 
@@ -203,18 +185,18 @@ public sealed class VehicleEditorDialog : DialogWindow
         }
         catch (ArgumentException ex)
         {
-            MessageDialog.Warning(this, ExceptionHelper.ToFriendlyMessage(ex), "Validation Error");
+            ShowError(ExceptionHelper.ToFriendlyMessage(ex));
             return false;
         }
         catch (UnauthorizedAccessException ex)
         {
-            MessageDialog.Warning(this, ExceptionHelper.ToFriendlyMessage(ex), "Access Denied");
+            ShowError(ExceptionHelper.ToFriendlyMessage(ex));
             return false;
         }
         catch (Exception ex)
         {
             ExceptionHelper.Log(ex, "Vehicle Save");
-            MessageDialog.Error(this, "The vehicle could not be saved.\n" + ExceptionHelper.ToFriendlyMessage(ex), "Save Error");
+            ShowError("The vehicle could not be saved. " + ExceptionHelper.ToFriendlyMessage(ex));
             return false;
         }
     }

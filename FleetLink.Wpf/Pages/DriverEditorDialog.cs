@@ -20,12 +20,17 @@ public sealed class DriverEditorDialog : DialogWindow
     private readonly ComboBox _status = new();
 
     public DriverEditorDialog(DriverService service, DriverListItem? existing = null)
-        : base(existing is null ? "Add Driver" : "Edit Driver", new Border(), "Save")
+        : base(
+            existing is null ? "Add Driver" : "Edit Driver",
+            new Border(),
+            primaryText: existing is null ? "Add Driver" : "Save Changes",
+            subtitle: existing is null
+                ? "Add a driver profile and license expiry details."
+                : $"Update driver details for {existing.FullName}.")
     {
         _service = service;
         _existing = existing;
         Width = 520;
-        Height = existing is null ? 400 : 450;
         DialogContentHost.Content = BuildContent();
         ValidatePrimaryAsync = SaveAsync;
         Loaded += async (_, _) => await LoadBranchesAsync();
@@ -48,44 +53,20 @@ public sealed class DriverEditorDialog : DialogWindow
             SelectStatus(_existing.StatusCode);
         }
 
-        var fields = new List<(string Label, Control Control)>
+        var rows = new List<(string Label, UIElement Control, string? Hint)>
         {
-            ("Full Name", _fullName),
-            ("License No.", _license),
-            ("License Expiry", _licenseExpiry),
-            ("Contact No.", _contact),
-            ("Branch", _branch)
+            ("Full Name", _fullName, null),
+            ("License No.", _license, null),
+            ("License Expiry", _licenseExpiry, null),
+            ("Contact No.", _contact, "Optional phone number."),
+            ("Branch", _branch, null)
         };
         if (_existing is not null)
         {
-            fields.Add(("Status", _status));
+            rows.Add(("Status", _status, null));
         }
 
-        return GridOf([.. fields]);
-    }
-
-    private static Grid GridOf(params (string Label, Control Control)[] fields)
-    {
-        var grid = new Grid();
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(130) });
-        grid.ColumnDefinitions.Add(new ColumnDefinition());
-        for (var i = 0; i < fields.Length; i++)
-        {
-            grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(48) });
-            var label = new TextBlock
-            {
-                Text = fields[i].Label,
-                VerticalAlignment = VerticalAlignment.Center,
-                Foreground = (System.Windows.Media.Brush)Application.Current.FindResource("MutedBrush")
-            };
-            Grid.SetRow(label, i);
-            grid.Children.Add(label);
-            fields[i].Control.Margin = new Thickness(0, 4, 0, 4);
-            Grid.SetRow(fields[i].Control, i);
-            Grid.SetColumn(fields[i].Control, 1);
-            grid.Children.Add(fields[i].Control);
-        }
-        return grid;
+        return CreateFormGrid(135, [.. rows]);
     }
 
     private async Task LoadBranchesAsync()
@@ -108,7 +89,8 @@ public sealed class DriverEditorDialog : DialogWindow
         }
         catch (Exception ex)
         {
-            MessageDialog.Error(this, "Branches could not be loaded.\n" + ExceptionHelper.ToFriendlyMessage(ex), "Load Error");
+            ExceptionHelper.Log(ex, "DriverEditor LoadBranches");
+            ShowError("Branches could not be loaded. " + ExceptionHelper.ToFriendlyMessage(ex));
         }
     }
 
@@ -116,12 +98,12 @@ public sealed class DriverEditorDialog : DialogWindow
     {
         if (_branch.SelectedItem is not BranchOption branch)
         {
-            MessageDialog.Warning(this, "Please select a branch.", "Validation Error");
+            ShowError("Please select a branch.");
             return false;
         }
         if (_licenseExpiry.SelectedDate is not DateTime expiryDate)
         {
-            MessageDialog.Warning(this, "License expiry date is required.", "Validation Error");
+            ShowError("License expiry date is required.");
             return false;
         }
 
@@ -154,18 +136,18 @@ public sealed class DriverEditorDialog : DialogWindow
         }
         catch (ArgumentException ex)
         {
-            MessageDialog.Warning(this, ExceptionHelper.ToFriendlyMessage(ex), "Validation Error");
+            ShowError(ExceptionHelper.ToFriendlyMessage(ex));
             return false;
         }
         catch (UnauthorizedAccessException ex)
         {
-            MessageDialog.Warning(this, ExceptionHelper.ToFriendlyMessage(ex), "Access Denied");
+            ShowError(ExceptionHelper.ToFriendlyMessage(ex));
             return false;
         }
         catch (Exception ex)
         {
             ExceptionHelper.Log(ex, "Driver Save");
-            MessageDialog.Error(this, "The driver could not be saved.\n" + ExceptionHelper.ToFriendlyMessage(ex), "Save Error");
+            ShowError("The driver could not be saved. " + ExceptionHelper.ToFriendlyMessage(ex));
             return false;
         }
     }

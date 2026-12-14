@@ -203,41 +203,31 @@ public partial class FuelMonitorPage : UserControl
 public sealed class VehicleFuelHistoryDialog : DialogWindow
 {
     public VehicleFuelHistoryDialog(FuelHistoryResult history)
-        : base($"Vehicle Fuel History — {history.PlateNo}", new Border(), "Close", "Close")
+        : base(
+            $"Vehicle Fuel History — {history.PlateNo}",
+            new Border(),
+            primaryText: "Close",
+            subtitle: $"Expected efficiency: {history.ExpectedKmPerLiter:0.##} km/L  •  {history.Rows.Count:N0} entries")
     {
-        Width = 740;
-        Height = 460;
+        Width = 780;
+        Height = 490;
         CancelButton.Visibility = Visibility.Collapsed;
-
-        var root = new Grid();
-        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
-
-        var summary = new TextBlock
-        {
-            Text = $"Vehicle: {history.PlateNo}   |   Expected Km/L: {history.ExpectedKmPerLiter:0.##}   |   Entries: {history.Rows.Count:N0}",
-            FontWeight = FontWeights.SemiBold,
-            Margin = new Thickness(0, 0, 0, 12)
-        };
-        Grid.SetRow(summary, 0);
-        root.Children.Add(summary);
 
         var grid = new DataGrid
         {
             IsReadOnly = true,
+            SelectionMode = DataGridSelectionMode.Single,
             AutoGenerateColumns = false,
             ItemsSource = history.Rows
         };
-        grid.Columns.Add(new DataGridTextColumn { Header = "Date", Binding = new System.Windows.Data.Binding(nameof(FuelHistoryRow.FuelDate)) { StringFormat = "yyyy-MM-dd HH:mm" }, Width = 140 });
-        grid.Columns.Add(new DataGridTextColumn { Header = "Liters", Binding = new System.Windows.Data.Binding(nameof(FuelHistoryRow.Liters)) { StringFormat = "0.##" }, Width = 80 });
-        grid.Columns.Add(new DataGridTextColumn { Header = "Cost", Binding = new System.Windows.Data.Binding(nameof(FuelHistoryRow.TotalCost)) { StringFormat = "0.00" }, Width = 95 });
+        grid.Columns.Add(new DataGridTextColumn { Header = "Date", Binding = new System.Windows.Data.Binding(nameof(FuelHistoryRow.FuelDate)) { StringFormat = "dd MMM yyyy, HH:mm" }, Width = 155 });
+        grid.Columns.Add(new DataGridTextColumn { Header = "Liters", Binding = new System.Windows.Data.Binding(nameof(FuelHistoryRow.Liters)) { StringFormat = "0.##" }, Width = 75 });
+        grid.Columns.Add(new DataGridTextColumn { Header = "Cost", Binding = new System.Windows.Data.Binding(nameof(FuelHistoryRow.TotalCost)) { StringFormat = "₱#,##0.00" }, Width = 105 });
         grid.Columns.Add(new DataGridTextColumn { Header = "Odometer", Binding = new System.Windows.Data.Binding(nameof(FuelHistoryRow.Odometer)) { StringFormat = "N0" }, Width = 95 });
         grid.Columns.Add(new DataGridTextColumn { Header = "Km/L", Binding = new System.Windows.Data.Binding(nameof(FuelHistoryRow.KmPerLiter)) { StringFormat = "0.##" }, Width = 75 });
-        grid.Columns.Add(new DataGridTextColumn { Header = "Abnormal", Binding = new System.Windows.Data.Binding(nameof(FuelHistoryRow.IsAbnormal)), Width = 80 });
+        grid.Columns.Add(new DataGridTextColumn { Header = "Abnormal", Binding = new System.Windows.Data.Binding(nameof(FuelHistoryRow.IsAbnormal)), Width = 85 });
         grid.Columns.Add(new DataGridTextColumn { Header = "Recorded By", Binding = new System.Windows.Data.Binding(nameof(FuelHistoryRow.RecordedBy)), Width = new DataGridLength(1, DataGridLengthUnitType.Star) });
 
-        Grid.SetRow(grid, 1);
-        root.Children.Add(grid);
-        DialogContentHost.Content = root;
+        DialogContentHost.Content = grid;
     }
 }

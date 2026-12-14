@@ -366,41 +366,31 @@ public partial class MaintenancePage : UserControl
 public sealed class VehicleMaintenanceHistoryDialog : DialogWindow
 {
     public VehicleMaintenanceHistoryDialog(VehicleMaintenanceHistory history)
-        : base($"Vehicle Maintenance History — {history.PlateNo}", new Border(), "Close", "Close")
+        : base(
+            $"Vehicle Maintenance History — {history.PlateNo}",
+            new Border(),
+            primaryText: "Close",
+            subtitle: $"Odometer: {history.CurrentOdometer:N0} km  •  Completed services: {history.ServiceCount:N0}  •  Total cost: ₱{history.TotalCost:N2}")
     {
-        Width = 720;
-        Height = 480;
+        Width = 760;
+        Height = 490;
         CancelButton.Visibility = Visibility.Collapsed;
-
-        var root = new Grid();
-        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
-
-        var summary = new TextBlock
-        {
-            Text = $"Odometer: {history.CurrentOdometer:N0} km   |   Completed services: {history.ServiceCount:N0}   |   Total cost: ₱{history.TotalCost:N2}",
-            FontWeight = FontWeights.SemiBold,
-            Margin = new Thickness(0, 0, 0, 12)
-        };
-        Grid.SetRow(summary, 0);
-        root.Children.Add(summary);
 
         var grid = new DataGrid
         {
             IsReadOnly = true,
+            SelectionMode = DataGridSelectionMode.Single,
             AutoGenerateColumns = false,
             ItemsSource = history.Records
         };
         grid.Columns.Add(new DataGridTextColumn { Header = "Type", Binding = new System.Windows.Data.Binding(nameof(VehicleMaintenanceHistoryItem.MaintenanceType)), Width = 100 });
         grid.Columns.Add(new DataGridTextColumn { Header = "Status", Binding = new System.Windows.Data.Binding(nameof(VehicleMaintenanceHistoryItem.Status)), Width = 100 });
-        grid.Columns.Add(new DataGridTextColumn { Header = "Scheduled", Binding = new System.Windows.Data.Binding(nameof(VehicleMaintenanceHistoryItem.ScheduledDate)) { StringFormat = "yyyy-MM-dd" }, Width = 100 });
-        grid.Columns.Add(new DataGridTextColumn { Header = "Completed", Binding = new System.Windows.Data.Binding(nameof(VehicleMaintenanceHistoryItem.CompletedDate)) { StringFormat = "yyyy-MM-dd" }, Width = 100 });
-        grid.Columns.Add(new DataGridTextColumn { Header = "Odometer", Binding = new System.Windows.Data.Binding(nameof(VehicleMaintenanceHistoryItem.OdometerAtService)), Width = 90 });
-        grid.Columns.Add(new DataGridTextColumn { Header = "Cost", Binding = new System.Windows.Data.Binding(nameof(VehicleMaintenanceHistoryItem.Cost)) { StringFormat = "0.00" }, Width = 90 });
+        grid.Columns.Add(new DataGridTextColumn { Header = "Scheduled", Binding = new System.Windows.Data.Binding(nameof(VehicleMaintenanceHistoryItem.ScheduledDate)) { StringFormat = "dd MMM yyyy" }, Width = 110 });
+        grid.Columns.Add(new DataGridTextColumn { Header = "Completed", Binding = new System.Windows.Data.Binding(nameof(VehicleMaintenanceHistoryItem.CompletedDate)) { StringFormat = "dd MMM yyyy" }, Width = 110 });
+        grid.Columns.Add(new DataGridTextColumn { Header = "Odometer", Binding = new System.Windows.Data.Binding(nameof(VehicleMaintenanceHistoryItem.OdometerAtService)) { StringFormat = "N0" }, Width = 90 });
+        grid.Columns.Add(new DataGridTextColumn { Header = "Cost", Binding = new System.Windows.Data.Binding(nameof(VehicleMaintenanceHistoryItem.Cost)) { StringFormat = "₱#,##0.00" }, Width = 100 });
         grid.Columns.Add(new DataGridTextColumn { Header = "Notes", Binding = new System.Windows.Data.Binding(nameof(VehicleMaintenanceHistoryItem.Notes)), Width = new DataGridLength(1, DataGridLengthUnitType.Star) });
 
-        Grid.SetRow(grid, 1);
-        root.Children.Add(grid);
-        DialogContentHost.Content = root;
+        DialogContentHost.Content = grid;
     }
 }

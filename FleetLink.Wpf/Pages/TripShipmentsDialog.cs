@@ -13,22 +13,28 @@ public sealed class TripShipmentsDialog : DialogWindow
 {
     private readonly TripShipmentService _service = new();
     private readonly int _tripId;
-    private readonly SearchBox _search = new() { Width = 220, Margin = new Thickness(0, 0, 10, 0) };
-    private readonly ComboBox _cargoType = new() { Width = 150 };
-    private readonly TextBlock _summary = new() { FontWeight = FontWeights.SemiBold };
-    private readonly TextBlock _cargoRule = new();
-    private readonly ListBox _assignedList = new() { DisplayMemberPath = nameof(TripShipmentItem.ReferenceNo) };
-    private readonly ListBox _availableList = new() { DisplayMemberPath = nameof(TripShipmentItem.ReferenceNo) };
-    private readonly Button _addButton = new() { Content = "Add >>", Margin = new Thickness(0, 0, 0, 8) };
-    private readonly Button _removeButton = new() { Content = "<< Remove" };
+    private readonly SearchBox _search = new() { Width = 240, Margin = new Thickness(0, 0, 10, 0) };
+    private readonly ComboBox _cargoType = new() { Width = 160 };
+    private readonly TextBlock _summary = new() { FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock _cargoRule = new() { FontSize = 12.5, Margin = new Thickness(0, 3, 0, 0), TextWrapping = TextWrapping.Wrap };
+    private readonly ListBox _assignedList = new() { DisplayMemberPath = nameof(ShipmentDisplayOption.Display) };
+    private readonly ListBox _availableList = new() { DisplayMemberPath = nameof(ShipmentDisplayOption.Display) };
+    private readonly Button _addButton = new() { Content = "<< Add", Margin = new Thickness(0, 0, 0, 8), ToolTip = "Assign selected pending shipment to this trip" };
+    private readonly Button _removeButton = new() { Content = "Remove >>", ToolTip = "Remove selected shipment from this trip" };
     private bool _loading;
+    private bool _mutating;
+    private bool _canModify;
 
     public TripShipmentsDialog(int tripId)
-        : base($"Manage Shipments - Trip {tripId}", new Border(), "Close", "Close")
+        : base(
+            $"Manage Shipments — Trip {tripId}",
+            new Border(),
+            primaryText: "Done",
+            subtitle: "Assign pending shipments to this trip or remove them before dispatch.")
     {
         _tripId = tripId;
-        Width = 860;
-        Height = 580;
+        Width = 880;
+        Height = 600;
         CancelButton.Visibility = Visibility.Collapsed;
         DialogContentHost.Content = BuildContent();
         Loaded += async (_, _) => await InitializeAsync();
@@ -49,28 +55,38 @@ public sealed class TripShipmentsDialog : DialogWindow
         root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
 
-        var filters = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 10) };
+        var filters = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 12) };
         filters.Children.Add(_search);
         filters.Children.Add(_cargoType);
         Grid.SetRow(filters, 0);
         root.Children.Add(filters);
 
-        var summaryStack = new StackPanel { Margin = new Thickness(0, 0, 0, 10) };
+        var summaryCard = new Border
+        {
+            Background = new SolidColorBrush(Color.FromRgb(248, 250, 252)),
+            BorderBrush = (Brush)Application.Current.FindResource("BorderBrush"),
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(10),
+            Padding = new Thickness(12, 10, 12, 10),
+            Margin = new Thickness(0, 0, 0, 12)
+        };
+        var summaryStack = new StackPanel();
         summaryStack.Children.Add(_summary);
         summaryStack.Children.Add(_cargoRule);
-        Grid.SetRow(summaryStack, 1);
-        root.Children.Add(summaryStack);
+        summaryCard.Child = summaryStack;
+        Grid.SetRow(summaryCard, 1);
+        root.Children.Add(summaryCard);
 
         var lists = new Grid();
         lists.ColumnDefinitions.Add(new ColumnDefinition());
-        lists.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(130) });
+        lists.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(136) });
         lists.ColumnDefinitions.Add(new ColumnDefinition());
 
         var assignedPanel = BuildListSection("Shipments on this trip", _assignedList);
         Grid.SetColumn(assignedPanel, 0);
         lists.Children.Add(assignedPanel);
 
-        var btnStack = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 10, 0) };
+        var btnStack = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 12, 0) };
         btnStack.Children.Add(_addButton);
         btnStack.Children.Add(_removeButton);
         Grid.SetColumn(btnStack, 1);
@@ -114,39 +130,95 @@ public sealed class TripShipmentsDialog : DialogWindow
     {
         try
         {
+            ClearError();
             var cargo = (_cargoType.SelectedItem as CargoOption)?.Value;
             var view = await _service.GetViewAsync(_tripId, _search.Text, cargo);
-            _assignedList.ItemsSource = view.AssignedShipments.ToList();
-            _availableList.ItemsSource = view.AvailableShipments.ToList();
-            _summary.Text = $"Trip {view.Trip.TripId} | Vehicle: {view.Trip.VehiclePlate} | Total weight: {view.Summary.TotalWeightKg:N2} kg | Capacity: {view.Summary.CapacityKg:N2} kg | Remaining: {view.Summary.RemainingCapacityKg:N2} kg";
+            _assignedList.ItemsSource = view.AssignedShipments.Select(ToDisplayOption).ToList();
+            _availableList.ItemsSource = view.AvailableShipments.Select(ToDisplayOption).ToList();
+            _summary.Text = $"Trip {view.Trip.TripId}  •  Vehicle: {view.Trip.VehiclePlate}  •  Weight: {view.Summary.TotalWeightKg:N2} / {view.Summary.CapacityKg:N2} kg  •  Remaining: {view.Summary.RemainingCapacityKg:N2} kg";
             _summary.Foreground = (Brush)Application.Current.FindResource(view.Summary.OverCapacity ? "ErrorBrush" : "NavyBrush");
             _cargoRule.Text = view.Summary.CargoTypesCompatible ? "Cargo types are compatible with the vehicle." : view.Summary.CargoRuleMessage ?? string.Empty;
             _cargoRule.Foreground = (Brush)Application.Current.FindResource(view.Summary.CargoTypesCompatible ? "SuccessBrush" : "ErrorBrush");
-            _addButton.IsEnabled = view.Trip.Status == TripStatus.Scheduled;
-            _removeButton.IsEnabled = view.Trip.Status == TripStatus.Scheduled;
+            _canModify = view.Trip.Status == TripStatus.Scheduled;
+            UpdateActionButtons();
         }
         catch (Exception ex)
         {
-            MessageDialog.Error(this, "Trip shipments could not be loaded.\n" + ExceptionHelper.ToFriendlyMessage(ex), "Trip Shipments Error");
+            ExceptionHelper.Log(ex, "TripShipments Load");
+            ShowError("Trip shipments could not be loaded. " + ExceptionHelper.ToFriendlyMessage(ex));
         }
+    }
+
+    private void UpdateActionButtons()
+    {
+        _addButton.IsEnabled = _canModify && !_mutating;
+        _removeButton.IsEnabled = _canModify && !_mutating;
     }
 
     private async Task AddSelectedAsync()
     {
-        if (_availableList.SelectedItem is not TripShipmentItem item) return;
-        var result = await _service.AddAsync(_tripId, item.ShipmentId);
-        if (!result.Success) MessageDialog.Warning(this, result.ErrorMessage ?? "Could not add shipment.", "Add Shipment");
-        await LoadViewAsync();
+        if (_mutating || _availableList.SelectedItem is not ShipmentDisplayOption option) return;
+        _mutating = true;
+        UpdateActionButtons();
+        try
+        {
+            ClearError();
+            var result = await _service.AddAsync(_tripId, option.Item.ShipmentId);
+            if (!result.Success)
+            {
+                ShowError(result.ErrorMessage ?? "Could not add shipment.");
+            }
+            else
+            {
+                await LoadViewAsync();
+            }
+        }
+        catch (Exception ex)
+        {
+            ExceptionHelper.Log(ex, "TripShipments Add");
+            ShowError(ExceptionHelper.ToFriendlyMessage(ex));
+        }
+        finally
+        {
+            _mutating = false;
+            UpdateActionButtons();
+        }
     }
 
     private async Task RemoveSelectedAsync()
     {
-        if (_assignedList.SelectedItem is not TripShipmentItem item) return;
-        var result = await _service.RemoveAsync(_tripId, item.ShipmentId);
-        if (!result.Success) MessageDialog.Warning(this, result.ErrorMessage ?? "Could not remove shipment.", "Remove Shipment");
-        await LoadViewAsync();
+        if (_mutating || _assignedList.SelectedItem is not ShipmentDisplayOption option) return;
+        _mutating = true;
+        UpdateActionButtons();
+        try
+        {
+            ClearError();
+            var result = await _service.RemoveAsync(_tripId, option.Item.ShipmentId);
+            if (!result.Success)
+            {
+                ShowError(result.ErrorMessage ?? "Could not remove shipment.");
+            }
+            else
+            {
+                await LoadViewAsync();
+            }
+        }
+        catch (Exception ex)
+        {
+            ExceptionHelper.Log(ex, "TripShipments Remove");
+            ShowError(ExceptionHelper.ToFriendlyMessage(ex));
+        }
+        finally
+        {
+            _mutating = false;
+            UpdateActionButtons();
+        }
     }
 
+    private static ShipmentDisplayOption ToDisplayOption(TripShipmentItem item) =>
+        new(item, $"{item.ReferenceNo}  •  {item.WeightKg:N0} kg ({item.CargoType})  •  {item.Origin} → {item.Destination}");
+
+    private sealed record ShipmentDisplayOption(TripShipmentItem Item, string Display);
     private sealed record CargoOption(CargoType? Value, string Display);
 }
 
@@ -155,19 +227,24 @@ public sealed class TripStatusDialog : DialogWindow
     private readonly TripStatusService _service = new();
     private readonly int _tripId;
     private readonly TripStatus _status;
-    private readonly CheckBox _distanceCheck = new() { Content = "Enter actual distance (km)", Margin = new Thickness(0, 8, 0, 6) };
+    private readonly CheckBox _distanceCheck = new() { Content = "Enter actual distance (km)", Margin = new Thickness(0, 10, 0, 6) };
     private readonly TextBox _distanceInput = new() { IsEnabled = false, MaxLength = 14 };
 
     public TripStatusDialog(int tripId, TripStatus status)
-        : base($"Update Trip Status - Trip {tripId}", new Border(), status == TripStatus.Dispatched ? "Start Trip" : "Complete Trip")
+        : base(
+            $"Update Trip Status — Trip {tripId}",
+            new Border(),
+            primaryText: status == TripStatus.Dispatched ? "Start Trip" : "Complete Trip",
+            subtitle: status == TripStatus.Dispatched
+                ? "Confirm departure and mark this trip as In Transit."
+                : "Record completion and optional actual distance traveled.")
     {
         _tripId = tripId;
         _status = status;
-        Width = 440;
-        Height = status == TripStatus.InTransit ? 270 : 210;
+        Width = 480;
 
         var stack = new StackPanel();
-        stack.Children.Add(new TextBlock { Text = $"Current status: {status}", FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 8) });
+        stack.Children.Add(new TextBlock { Text = $"Current status: {status}", FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 4) });
 
         if (status == TripStatus.InTransit)
         {
@@ -190,10 +267,9 @@ public sealed class TripStatusDialog : DialogWindow
                 var result = await _service.StartAsync(_tripId);
                 if (!result.Success)
                 {
-                    MessageDialog.Warning(this, result.ErrorMessage ?? "Could not start trip.", "Trip Status");
+                    ShowError(result.ErrorMessage ?? "Could not start trip.");
                     return false;
                 }
-                MessageDialog.Info(this, "The trip is now In Transit.", "Trip Status");
                 return true;
             }
             if (_status == TripStatus.InTransit)
@@ -201,10 +277,10 @@ public sealed class TripStatusDialog : DialogWindow
                 decimal? distance = null;
                 if (_distanceCheck.IsChecked == true)
                 {
-                    if (!decimal.TryParse(_distanceInput.Text.Trim(), NumberStyles.Number, CultureInfo.InvariantCulture, out var parsed) &&
-                        !decimal.TryParse(_distanceInput.Text.Trim(), NumberStyles.Number, CultureInfo.CurrentCulture, out parsed))
+                    if ((!decimal.TryParse(_distanceInput.Text.Trim(), NumberStyles.Number, CultureInfo.InvariantCulture, out var parsed) &&
+                         !decimal.TryParse(_distanceInput.Text.Trim(), NumberStyles.Number, CultureInfo.CurrentCulture, out parsed)) || parsed <= 0)
                     {
-                        MessageDialog.Warning(this, "Distance must be greater than 0 km when entered.", "Trip Status");
+                        ShowError("Distance must be greater than 0 km when entered.");
                         return false;
                     }
                     distance = parsed;
@@ -213,19 +289,19 @@ public sealed class TripStatusDialog : DialogWindow
                 var result = await _service.CompleteAsync(_tripId, distance);
                 if (!result.Success)
                 {
-                    MessageDialog.Warning(this, result.ErrorMessage ?? "Could not complete trip.", "Trip Status");
+                    ShowError(result.ErrorMessage ?? "Could not complete trip.");
                     return false;
                 }
-                MessageDialog.Info(this, "The trip is now Completed.", "Trip Status");
                 return true;
             }
 
-            MessageDialog.Warning(this, "Only Dispatched or InTransit trips can be updated.", "Trip Status");
+            ShowError("Only Dispatched or InTransit trips can be updated.");
             return false;
         }
         catch (Exception ex)
         {
-            MessageDialog.Error(this, ExceptionHelper.ToFriendlyMessage(ex), "Trip Status");
+            ExceptionHelper.Log(ex, "TripStatus Update");
+            ShowError(ExceptionHelper.ToFriendlyMessage(ex));
             return false;
         }
     }

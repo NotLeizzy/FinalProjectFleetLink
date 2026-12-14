@@ -19,17 +19,22 @@ public sealed class MaintenanceEditorDialog : DialogWindow
     private readonly ComboBox _type = new();
     private readonly DatePicker _scheduledDate = new();
     private readonly TextBox _dueOdometer = new() { MaxLength = 12 };
-    private readonly TextBlock _vehicleInfo = new() { Foreground = (Brush)Application.Current.FindResource("MutedBrush"), TextWrapping = TextWrapping.Wrap };
-    private readonly TextBox _notes = new() { MaxLength = 500, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, Height = 72, VerticalContentAlignment = VerticalAlignment.Top, Padding = new Thickness(10, 6, 10, 6) };
+    private readonly TextBlock _vehicleInfo = new() { Foreground = (Brush)Application.Current.FindResource("MutedBrush"), FontSize = 12, TextWrapping = TextWrapping.Wrap };
+    private readonly TextBox _notes = new() { MaxLength = 500, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, Height = 76, VerticalContentAlignment = VerticalAlignment.Top, Padding = new Thickness(10, 6, 10, 6) };
 
     public MaintenanceEditorDialog(MaintenanceService service, MaintenanceListItem? existing = null, MaintenanceRequest? prefill = null)
-        : base(existing is null ? "Schedule Maintenance" : "Edit Maintenance", new Border(), "Save")
+        : base(
+            existing is null ? "Schedule Maintenance" : "Edit Maintenance",
+            new Border(),
+            primaryText: existing is null ? "Schedule" : "Save Changes",
+            subtitle: existing is null
+                ? "Plan preventive or corrective vehicle maintenance."
+                : $"Update scheduled maintenance for {existing.PlateNo}.")
     {
         _service = service;
         _existing = existing;
         _prefill = prefill;
         Width = 560;
-        Height = 470;
         DialogContentHost.Content = BuildContent();
         ValidatePrimaryAsync = SaveAsync;
         Loaded += async (_, _) => await LoadVehiclesAsync();
@@ -52,40 +57,26 @@ public sealed class MaintenanceEditorDialog : DialogWindow
         _dueOdometer.Text = (_prefill?.DueOdometer ?? _existing?.DueOdometer)?.ToString(CultureInfo.InvariantCulture) ?? string.Empty;
         _notes.Text = _prefill?.Notes ?? _existing?.Notes ?? string.Empty;
 
-        var grid = new Grid();
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(165) });
-        grid.ColumnDefinitions.Add(new ColumnDefinition());
+        var grid = CreateFormGrid(
+            165,
+            ("Vehicle", _vehicle, null),
+            ("Type", _type, null),
+            ("Scheduled date", _scheduledDate, null),
+            ("Due odometer (optional)", _dueOdometer, null),
+            ("Notes", _notes, "Optional service scope or remarks (max 500 chars)."));
 
-        AddRow(grid, 0, "Vehicle", _vehicle, 48);
-        AddRow(grid, 1, "Type", _type, 48);
-        AddRow(grid, 2, "Scheduled date", _scheduledDate, 48);
-        AddRow(grid, 3, "Due odometer (optional)", _dueOdometer, 48);
-
-        grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(36) });
+        grid.RowDefinitions.Insert(4, new RowDefinition { Height = GridLength.Auto });
+        foreach (UIElement child in grid.Children)
+        {
+            var r = Grid.GetRow(child);
+            if (r >= 4) Grid.SetRow(child, r + 1);
+        }
+        _vehicleInfo.Margin = new Thickness(2, 2, 0, 6);
         Grid.SetRow(_vehicleInfo, 4);
         Grid.SetColumn(_vehicleInfo, 1);
-        _vehicleInfo.VerticalAlignment = VerticalAlignment.Center;
         grid.Children.Add(_vehicleInfo);
 
-        AddRow(grid, 5, "Notes", _notes, 84);
         return grid;
-    }
-
-    private static void AddRow(Grid grid, int row, string labelText, Control control, double height)
-    {
-        grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(height) });
-        var label = new TextBlock
-        {
-            Text = labelText,
-            VerticalAlignment = VerticalAlignment.Center,
-            Foreground = (Brush)Application.Current.FindResource("MutedBrush")
-        };
-        Grid.SetRow(label, row);
-        grid.Children.Add(label);
-        control.Margin = new Thickness(0, 4, 0, 4);
-        Grid.SetRow(control, row);
-        Grid.SetColumn(control, 1);
-        grid.Children.Add(control);
     }
 
     private async Task LoadVehiclesAsync()
@@ -112,8 +103,8 @@ public sealed class MaintenanceEditorDialog : DialogWindow
         }
         catch (Exception ex)
         {
-            MessageDialog.Error(this, "Maintenance vehicles could not be loaded.\n" + ExceptionHelper.ToFriendlyMessage(ex), "Maintenance");
-            DialogResult = false;
+            ExceptionHelper.Log(ex, "MaintenanceEditor LoadVehicles");
+            ShowError("Maintenance vehicles could not be loaded. " + ExceptionHelper.ToFriendlyMessage(ex));
         }
     }
 
@@ -136,19 +127,19 @@ public sealed class MaintenanceEditorDialog : DialogWindow
             _vehicleInfo.Text = string.Empty;
             return;
         }
-        _vehicleInfo.Text = $"Current odometer: {v.CurrentOdometer:N0} km; Last completed service: {(v.LastCompletedServiceDate?.ToString("yyyy-MM-dd") ?? "Never")}";
+        _vehicleInfo.Text = $"Current odometer: {v.CurrentOdometer:N0} km  •  Last service: {(v.LastCompletedServiceDate?.ToString("dd MMM yyyy") ?? "Never")}";
     }
 
     private async Task<bool> SaveAsync()
     {
         if (_vehicle.SelectedItem is not MaintenanceVehicleOption vehicle || _type.SelectedItem is not TypeOption type)
         {
-            MessageDialog.Warning(this, "Vehicle and maintenance type are required.", "Maintenance");
+            ShowError("Vehicle and maintenance type are required.");
             return false;
         }
         if (_scheduledDate.SelectedDate is not DateTime scheduledDate)
         {
-            MessageDialog.Warning(this, "Scheduled date is required.", "Maintenance");
+            ShowError("Scheduled date is required.");
             return false;
         }
 
@@ -157,7 +148,7 @@ public sealed class MaintenanceEditorDialog : DialogWindow
         {
             if (!int.TryParse(_dueOdometer.Text.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed) || parsed <= 0)
             {
-                MessageDialog.Warning(this, "Due odometer must be a positive whole number.", "Maintenance");
+                ShowError("Due odometer must be a positive whole number.");
                 return false;
             }
             dueOdometer = parsed;
@@ -177,20 +168,20 @@ public sealed class MaintenanceEditorDialog : DialogWindow
                 : await _service.EditAsync(_existing.MaintenanceId, request);
             if (!result.Success)
             {
-                MessageDialog.Warning(this, result.ErrorMessage ?? "Maintenance could not be saved.", "Maintenance");
+                ShowError(result.ErrorMessage ?? "Maintenance could not be saved.");
                 return false;
             }
             return true;
         }
         catch (ArgumentException ex)
         {
-            MessageDialog.Warning(this, ExceptionHelper.ToFriendlyMessage(ex), "Maintenance");
+            ShowError(ExceptionHelper.ToFriendlyMessage(ex));
             return false;
         }
         catch (Exception ex)
         {
             ExceptionHelper.Log(ex, "Maintenance Save");
-            MessageDialog.Error(this, "Maintenance could not be saved.\n" + ExceptionHelper.ToFriendlyMessage(ex), "Maintenance");
+            ShowError("Maintenance could not be saved. " + ExceptionHelper.ToFriendlyMessage(ex));
             return false;
         }
     }
@@ -207,61 +198,45 @@ public sealed class RecordServiceDialog : DialogWindow
     private readonly DatePicker _completedDate = new() { SelectedDate = DateTime.Today, DisplayDateEnd = DateTime.Today };
     private readonly TextBox _odometer = new() { MaxLength = 12 };
     private readonly TextBox _cost = new() { MaxLength = 14 };
-    private readonly TextBox _notes = new() { MaxLength = 500, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, Height = 72, VerticalContentAlignment = VerticalAlignment.Top, Padding = new Thickness(10, 6, 10, 6) };
+    private readonly TextBox _notes = new() { MaxLength = 500, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, Height = 76, VerticalContentAlignment = VerticalAlignment.Top, Padding = new Thickness(10, 6, 10, 6) };
 
     public ServiceRecordRequest? Request { get; private set; }
 
     public RecordServiceDialog(MaintenanceListItem item)
-        : base($"Record Service - {item.PlateNo}", new Border(), "Save")
+        : base(
+            $"Record Service — {item.PlateNo}",
+            new Border(),
+            primaryText: "Complete Service",
+            subtitle: $"Record completion details for {item.MaintenanceType} maintenance.")
     {
         _item = item;
-        Width = 520;
-        Height = 400;
+        Width = 530;
         _odometer.Text = item.CurrentOdometer.ToString(CultureInfo.InvariantCulture);
 
-        var grid = new Grid();
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(165) });
-        grid.ColumnDefinitions.Add(new ColumnDefinition());
-        AddRow(grid, 0, "Completed date", _completedDate, 48);
-        AddRow(grid, 1, "Odometer at service", _odometer, 48);
-        AddRow(grid, 2, "Cost (optional)", _cost, 48);
-        AddRow(grid, 3, "Notes (optional)", _notes, 84);
-        DialogContentHost.Content = grid;
+        DialogContentHost.Content = CreateFormGrid(
+            155,
+            ("Completed date", _completedDate, null),
+            ("Odometer at service", _odometer, $"Current vehicle odometer: {item.CurrentOdometer:N0} km."),
+            ("Cost (optional)", _cost, "Amount in PHP (₱)."),
+            ("Notes (optional)", _notes, "Max 500 characters."));
         ValidatePrimaryAsync = ValidateAsync;
-    }
-
-    private static void AddRow(Grid grid, int row, string labelText, Control control, double height)
-    {
-        grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(height) });
-        var label = new TextBlock
-        {
-            Text = labelText,
-            VerticalAlignment = VerticalAlignment.Center,
-            Foreground = (Brush)Application.Current.FindResource("MutedBrush")
-        };
-        Grid.SetRow(label, row);
-        grid.Children.Add(label);
-        control.Margin = new Thickness(0, 4, 0, 4);
-        Grid.SetRow(control, row);
-        Grid.SetColumn(control, 1);
-        grid.Children.Add(control);
     }
 
     private Task<bool> ValidateAsync()
     {
         if (_completedDate.SelectedDate is not DateTime completedDate)
         {
-            MessageDialog.Warning(this, "Completed date is required.", "Record Service");
+            ShowError("Completed date is required.");
             return Task.FromResult(false);
         }
         if (completedDate.Date > DateTime.Today)
         {
-            MessageDialog.Warning(this, "Completed date cannot be in the future.", "Record Service");
+            ShowError("Completed date cannot be in the future.");
             return Task.FromResult(false);
         }
         if (!int.TryParse(_odometer.Text.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var odometer) || odometer < 0)
         {
-            MessageDialog.Warning(this, "Odometer at service is required and must be 0 or greater.", "Record Service");
+            ShowError("Odometer at service is required and must be 0 or greater.");
             return Task.FromResult(false);
         }
 
@@ -271,7 +246,7 @@ public sealed class RecordServiceDialog : DialogWindow
             if ((!decimal.TryParse(_cost.Text.Trim(), NumberStyles.Number, CultureInfo.InvariantCulture, out var parsedCost) &&
                  !decimal.TryParse(_cost.Text.Trim(), NumberStyles.Number, CultureInfo.CurrentCulture, out parsedCost)) || parsedCost < 0)
             {
-                MessageDialog.Warning(this, "Cost must be 0 or greater.", "Record Service");
+                ShowError("Cost must be 0 or greater.");
                 return Task.FromResult(false);
             }
             cost = parsedCost;
@@ -279,7 +254,7 @@ public sealed class RecordServiceDialog : DialogWindow
 
         if (_notes.Text.Length > 500)
         {
-            MessageDialog.Warning(this, "Notes cannot exceed 500 characters.", "Record Service");
+            ShowError("Notes cannot exceed 500 characters.");
             return Task.FromResult(false);
         }
 
@@ -302,19 +277,21 @@ public sealed class CancelMaintenanceDialog : DialogWindow
     public string Reason => _reason.Text.Trim();
 
     public CancelMaintenanceDialog()
-        : base("Cancellation reason", new Border(), "OK")
+        : base(
+            "Cancel Maintenance",
+            new Border(),
+            primaryText: "Confirm Cancel",
+            subtitle: "Provide a reason for cancelling this maintenance record.")
     {
-        Width = 440;
-        Height = 220;
-        var stack = new StackPanel();
-        stack.Children.Add(new TextBlock { Text = "Enter the cancellation reason:", Margin = new Thickness(0, 0, 0, 8) });
-        stack.Children.Add(_reason);
-        DialogContentHost.Content = stack;
+        Width = 480;
+        DialogContentHost.Content = CreateFormGrid(
+            135,
+            ("Reason", _reason, "Required (max 250 characters)."));
         ValidatePrimaryAsync = () =>
         {
             if (string.IsNullOrWhiteSpace(_reason.Text))
             {
-                MessageDialog.Warning(this, "Cancellation reason is required.", "Maintenance");
+                ShowError("Cancellation reason is required.");
                 return Task.FromResult(false);
             }
             return Task.FromResult(true);
