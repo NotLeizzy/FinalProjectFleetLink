@@ -21,6 +21,8 @@ public partial class FuelMonitorPage : UserControl
     {
         InitializeComponent();
         Header.Title = "Fuel Monitor";
+        FromDate.DisplayDateEnd = DateTime.Today;
+        ToDate.DisplayDateEnd = DateTime.Today;
         FromDate.SelectedDate = DateTime.Today.AddDays(-30);
         ToDate.SelectedDate = DateTime.Today;
         AbnormalOnly.IsChecked = initialAbnormalOnly;
@@ -187,6 +189,11 @@ public partial class FuelMonitorPage : UserControl
 
     private async void DateFilterChanged(object? sender, SelectionChangedEventArgs e)
     {
+        if (sender is DatePicker picker && picker.SelectedDate is DateTime dt && dt.Date > DateTime.Today)
+        {
+            picker.SelectedDate = DateTime.Today;
+            return;
+        }
         if (IsInitialized && !_loading)
         {
             await RefreshAsync();

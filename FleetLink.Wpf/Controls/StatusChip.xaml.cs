@@ -11,7 +11,7 @@ namespace FleetLink.Wpf.Controls;
 public partial class StatusChip : UserControl
 {
     public static readonly DependencyProperty StatusCodeProperty = DependencyProperty.Register(nameof(StatusCode), typeof(int), typeof(StatusChip), new PropertyMetadata(0, OnStatusChanged));
-    public static readonly DependencyProperty StatusTypeProperty = DependencyProperty.Register(nameof(StatusType), typeof(Type), typeof(StatusChip), new PropertyMetadata(null, OnStatusChanged));
+    public static readonly DependencyProperty StatusTypeProperty = DependencyProperty.Register(nameof(StatusType), typeof(Type), typeof(StatusChip), new PropertyMetadata(typeof(VehicleStatus), OnStatusChanged));
     public static readonly DependencyProperty IsActiveProperty = DependencyProperty.Register(nameof(IsActive), typeof(bool?), typeof(StatusChip), new PropertyMetadata(null, OnStatusChanged));
     public static readonly DependencyProperty ActiveTextProperty = DependencyProperty.Register(nameof(ActiveText), typeof(string), typeof(StatusChip), new PropertyMetadata("Active", OnStatusChanged));
     public static readonly DependencyProperty InactiveTextProperty = DependencyProperty.Register(nameof(InactiveText), typeof(string), typeof(StatusChip), new PropertyMetadata("Inactive", OnStatusChanged));
@@ -33,7 +33,6 @@ public partial class StatusChip : UserControl
     public StatusChip()
     {
         InitializeComponent();
-        StatusType = typeof(VehicleStatus);
     }
 
     private static void OnStatusChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)

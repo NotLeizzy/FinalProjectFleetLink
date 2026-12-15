@@ -81,6 +81,7 @@ public partial class DispatchPage : UserControl
                 SummaryText.Text = "No scheduled trips available to dispatch.";
                 SummaryBanner.Background = new SolidColorBrush(Color.FromRgb(241, 245, 249));
                 SummaryText.Foreground = (Brush)FindResource("NavyBrush");
+                SummaryBanner.Visibility = Visibility.Visible;
                 DispatchButton.IsEnabled = false;
             }
 
@@ -105,11 +106,18 @@ public partial class DispatchPage : UserControl
             _checks = await _dispatchService.RunChecksAsync(trip.TripId);
             var passed = _checks.Count(c => c.Passed);
             var failed = _checks.Count - passed;
-            SummaryText.Text = failed == 0
-                ? $"All {passed} checks passed. Dispatch is available."
-                : $"{failed} check(s) failed. Resolve the failures before dispatching.";
-            SummaryBanner.Background = new SolidColorBrush(failed == 0 ? Color.FromRgb(220, 252, 231) : Color.FromRgb(254, 226, 226));
-            SummaryText.Foreground = new SolidColorBrush(failed == 0 ? Color.FromRgb(22, 101, 52) : Color.FromRgb(185, 28, 28));
+            if (failed == 0)
+            {
+                SummaryBanner.Visibility = Visibility.Collapsed;
+                SummaryText.Text = string.Empty;
+            }
+            else
+            {
+                SummaryText.Text = $"{failed} check(s) failed. Resolve the failures before dispatching.";
+                SummaryBanner.Background = new SolidColorBrush(Color.FromRgb(254, 226, 226));
+                SummaryText.Foreground = new SolidColorBrush(Color.FromRgb(185, 28, 28));
+                SummaryBanner.Visibility = Visibility.Visible;
+            }
             DispatchButton.IsEnabled = _checks.Count > 0 && failed == 0;
         }
         catch (Exception ex)
@@ -118,6 +126,7 @@ public partial class DispatchPage : UserControl
             SummaryText.Text = ExceptionHelper.ToFriendlyMessage(ex);
             SummaryBanner.Background = new SolidColorBrush(Color.FromRgb(254, 226, 226));
             SummaryText.Foreground = new SolidColorBrush(Color.FromRgb(185, 28, 28));
+            SummaryBanner.Visibility = Visibility.Visible;
         }
         finally
         {

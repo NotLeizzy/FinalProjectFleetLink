@@ -41,8 +41,11 @@ public partial class TripsPage : UserControl
         }
         StatusFilter.SelectedIndex = selected;
 
-        FromDate.SelectedDate = DateTime.Today;
+        FromDate.DisplayDateEnd = DateTime.Today;
+        ToDate.DisplayDateEnd = DateTime.Today;
+        FromDate.SelectedDate = DateTime.Today.AddDays(-30);
         ToDate.SelectedDate = DateTime.Today;
+        ShowClosed.IsChecked = true;
     }
 
     private async Task InitializeAsync()
@@ -262,6 +265,11 @@ public partial class TripsPage : UserControl
 
     private async void DateFilterChanged(object? sender, SelectionChangedEventArgs e)
     {
+        if (sender is DatePicker picker && picker.SelectedDate is DateTime dt && dt.Date > DateTime.Today)
+        {
+            picker.SelectedDate = DateTime.Today;
+            return;
+        }
         if (IsInitialized && !_loading) await RefreshAsync();
     }
 

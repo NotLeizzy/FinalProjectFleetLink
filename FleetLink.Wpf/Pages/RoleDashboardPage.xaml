@@ -34,14 +34,13 @@
                 <ItemsControl x:Name="KpiItems" Margin="0,0,0,14">
                     <ItemsControl.ItemsPanel>
                         <ItemsPanelTemplate>
-                            <WrapPanel />
+                            <UniformGrid Rows="1" />
                         </ItemsPanelTemplate>
                     </ItemsControl.ItemsPanel>
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
-                            <controls:StatCard Width="200"
-                                               MinHeight="100"
-                                               Margin="0,0,10,10"
+                            <controls:StatCard MinHeight="104"
+                                               Margin="0,0,12,12"
                                                Cursor="{Binding CardCursor}"
                                                Icon="{Binding Icon}"
                                                Value="{Binding Value}"

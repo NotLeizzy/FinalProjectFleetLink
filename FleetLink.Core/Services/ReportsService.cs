@@ -22,19 +22,9 @@ public sealed class ReportsService
             or ReportType.CurrentAssignments,
         Role.FleetManager => reportType is ReportType.VehicleList
             or ReportType.DriverList
-            or ReportType.TripsSummary
-            or ReportType.MaintenanceHistory
-            or ReportType.MaintenanceCostPerVehicle
-            or ReportType.OverdueUpcomingMaintenance
-            or ReportType.VehiclesWithoutRecentMaintenance
             or ReportType.CurrentAssignments
             or ReportType.AssignmentHistory
-            or ReportType.ExpiringDocuments
-            or ReportType.FuelUsage
-            or ReportType.FuelConsumptionSummary
-            or ReportType.AbnormalFuelReport
-            or ReportType.FuelCostPerTrip
-            || (reportType == ReportType.MonthlyFuelCostPerBranch && isHeadOffice),
+            or ReportType.ExpiringDocuments,
         Role.FuelFinanceClerk => reportType is ReportType.FuelUsage
             or ReportType.FuelConsumptionSummary
             or ReportType.AbnormalFuelReport

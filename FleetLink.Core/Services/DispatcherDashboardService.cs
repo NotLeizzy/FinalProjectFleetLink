@@ -72,9 +72,7 @@ public sealed class DispatcherDashboardService
             await drivers.CountAsync(item => item.Status == (int)DriverStatus.Active));
 
         var tripsNeedingDispatch = await trips
-            .Where(item => item.Status == (int)TripStatus.Scheduled
-                && item.PlannedDeparture >= now
-                && item.PlannedDeparture <= next24Hours)
+            .Where(item => item.Status == (int)TripStatus.Scheduled)
             .OrderBy(item => item.PlannedDeparture)
             .Select(item => new DispatchQueueItem(
                 item.TripId,

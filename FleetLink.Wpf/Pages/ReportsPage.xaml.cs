@@ -30,6 +30,8 @@ public partial class ReportsPage : UserControl
         InitializeComponent();
         Header.Title = "Reports";
         Header.Subtitle = "Generate and export operational, maintenance, and fleet reports.";
+        StartDatePicker.DisplayDateEnd = DateTime.Today;
+        EndDatePicker.DisplayDateEnd = DateTime.Today;
         StartDatePicker.SelectedDate = DateTime.Today.AddDays(-30);
         EndDatePicker.SelectedDate = DateTime.Today;
         ExpiryWindowComboBox.ItemsSource = new[] { 30, 60, 90 };
@@ -98,6 +100,8 @@ public partial class ReportsPage : UserControl
         {
             _loading = false;
         }
+
+        await RunReportAsync();
     }
 
     private static List<ReportOption> BuildReportOptions()
@@ -174,9 +178,21 @@ public partial class ReportsPage : UserControl
         StatusLabel.IsEnabled = MaintenanceStatusComboBox.IsEnabled = maintenanceFilterEnabled;
     }
 
-    private void ReportComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    private void DateFilterChanged(object? sender, SelectionChangedEventArgs e)
+    {
+        if (sender is DatePicker picker && picker.SelectedDate is DateTime dt && dt.Date > DateTime.Today)
+        {
+            picker.SelectedDate = DateTime.Today;
+        }
+    }
+
+    private async void ReportComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         UpdateFilterState();
+        if (!_loading)
+        {
+            await RunReportAsync();
+        }
     }
 
     private async void BranchComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -185,7 +201,9 @@ public partial class ReportsPage : UserControl
         await ServiceCallHelper.RunAsync(Window.GetWindow(this)!, LoadVehicleOptionsAsync, Busy, "Reports Error");
     }
 
-    private async void RunButton_Click(object sender, RoutedEventArgs e)
+    private async void RunButton_Click(object sender, RoutedEventArgs e) => await RunReportAsync();
+
+    private async Task RunReportAsync()
     {
         if (_loading || ReportComboBox.SelectedItem is not ReportOption report ||
             BranchComboBox.SelectedItem is not BranchFilterOption branch)

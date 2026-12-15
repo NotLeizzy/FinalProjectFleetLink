@@ -50,6 +50,8 @@ public partial class MaintenancePage : UserControl
         StatusFilter.SelectedIndex = selected;
         DueOnly.IsChecked = initialDueOnly;
 
+        FromDate.DisplayDateEnd = DateTime.Today;
+        ToDate.DisplayDateEnd = DateTime.Today;
         FromDate.SelectedDate = DateTime.Today.AddMonths(-1);
         ToDate.SelectedDate = DateTime.Today;
     }
@@ -344,6 +346,11 @@ public partial class MaintenancePage : UserControl
 
     private async void DateFilterChanged(object? sender, SelectionChangedEventArgs e)
     {
+        if (sender is DatePicker picker && picker.SelectedDate is DateTime dt && dt.Date > DateTime.Today)
+        {
+            picker.SelectedDate = DateTime.Today;
+            return;
+        }
         if (IsInitialized && !_loading)
         {
             await RefreshAsync();

@@ -175,9 +175,16 @@ public sealed class MaintenanceService
             .ThenBy(item => item.Vehicle.PlateNo)
             .ToListAsync();
         var result = rows.Select(ToListItem).ToList();
-        return dueOnly
-            ? result.Where(item => item.DueState is MaintenanceDueState.Overdue or MaintenanceDueState.DueSoon).ToList()
-            : result;
+        if (!dueOnly)
+        {
+            return result;
+        }
+
+        return showCompletedCancelled
+            ? result.Where(item =>
+                item.DueState is MaintenanceDueState.Overdue or MaintenanceDueState.DueSoon
+                || item.Status is MaintenanceStatus.Completed or MaintenanceStatus.Cancelled).ToList()
+            : result.Where(item => item.DueState is MaintenanceDueState.Overdue or MaintenanceDueState.DueSoon).ToList();
     }
 
     public async Task<MaintenanceListItem?> GetByIdAsync(int maintenanceId)

@@ -21,10 +21,10 @@
                 <ComboBox x:Name="BranchComboBox" Width="170" Margin="0,0,12,6" SelectionChanged="BranchComboBox_SelectionChanged" />
 
                 <TextBlock x:Name="StartDateLabel" Text="From" VerticalAlignment="Center" Foreground="{StaticResource MutedBrush}" Margin="0,0,6,6" />
-                <DatePicker x:Name="StartDatePicker" Width="130" Margin="0,0,12,6" />
+                <DatePicker x:Name="StartDatePicker" Width="130" Margin="0,0,12,6" SelectedDateChanged="DateFilterChanged" />
 
                 <TextBlock x:Name="EndDateLabel" Text="To" VerticalAlignment="Center" Foreground="{StaticResource MutedBrush}" Margin="0,0,6,6" />
-                <DatePicker x:Name="EndDatePicker" Width="130" Margin="0,0,12,6" />
+                <DatePicker x:Name="EndDatePicker" Width="130" Margin="0,0,12,6" SelectedDateChanged="DateFilterChanged" />
 
                 <TextBlock x:Name="DaysLabel" Text="Days" VerticalAlignment="Center" Foreground="{StaticResource MutedBrush}" Margin="0,0,6,6" />
                 <ComboBox x:Name="ExpiryWindowComboBox" Width="75" Margin="0,0,12,6" />

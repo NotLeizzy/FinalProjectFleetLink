@@ -27,8 +27,8 @@
             </DockPanel>
         </Border>
 
-        <Border x:Name="SummaryBanner" Grid.Row="2" Background="#F1F5F9" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="12,8" Margin="0,0,0,12">
-            <TextBlock x:Name="SummaryText" FontWeight="SemiBold" Text="Select a scheduled trip to run dispatch checks." />
+        <Border x:Name="SummaryBanner" Grid.Row="2" Background="#F1F5F9" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="12,8" Margin="0,0,0,12" Visibility="Collapsed">
+            <TextBlock x:Name="SummaryText" FontWeight="SemiBold" Text="" />
         </Border>
 
         <Border Grid.Row="3" Style="{StaticResource CardStyle}" Padding="12">
